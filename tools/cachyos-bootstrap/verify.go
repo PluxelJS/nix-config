@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -8,6 +9,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
+
+	"github.com/pelletier/go-toml/v2"
 )
 
 type verifyOptions struct {
@@ -259,6 +263,57 @@ func (v *verifier) checkGUIFiles() {
 		".local/share/aurorae/themes/CatppuccinLatte-Modern",
 	} {
 		v.checkSymlink(rel)
+	}
+}
+
+func mangoDefaultBinding(path, key string) string {
+	var config struct {
+		Bind struct {
+			Default map[string]any `toml:"default"`
+		} `toml:"bind"`
+	}
+	if err := toml.Unmarshal([]byte(readFile(path)), &config); err != nil {
+		return ""
+	}
+	value, _ := config.Bind.Default[key].(string)
+	return value
+}
+
+func validateMangoConfig(path string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "mango", "-p", "-c", path).CombinedOutput()
+	plain := regexp.MustCompile(`\x1b\[[0-9;]*m`).ReplaceAllString(string(out), "")
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(plain))
+	}
+	if strings.Contains(plain, "[ERROR]") || strings.Contains(plain, "[WARN]") {
+		return fmt.Errorf("%s", strings.TrimSpace(plain))
+	}
+	return nil
+}
+
+func (v *verifier) checkMangoSession() {
+	signature := os.Getenv("MANGO_INSTANCE_SIGNATURE")
+	pid := regexp.MustCompile(`^mango-([0-9]+)\.sock$`).FindStringSubmatch(filepath.Base(signature))
+	if len(pid) != 2 {
+		return
+	}
+	executable, err := exec.LookPath("mango")
+	if err != nil {
+		return
+	}
+	installed, installedErr := os.Stat(executable)
+	running, runningErr := os.Stat(filepath.Join("/proc", pid[1], "exe"))
+	if installedErr == nil && runningErr == nil && !os.SameFile(installed, running) {
+		v.warn("Mango was upgraded; log out and back in to replace the old compositor")
+	}
+	for _, unit := range []string{"mango-session.target", "dms.service"} {
+		if commandOK("systemctl", "--user", "--quiet", "is-active", unit) {
+			v.pass("Mango session unit %s is active", unit)
+		} else {
+			v.fail("Mango session unit %s is inactive; inspect journalctl --user -t mango-autostart", unit)
+		}
 	}
 }
 
@@ -637,7 +692,7 @@ func (v *verifier) checkDownloadManager() {
 	autostart := readFile(v.path(".config/autostart/misterdownloadmanager.desktop"))
 	if strings.Contains(autostart, "Exec="+v.path(".nix-profile/bin/misterdownloadmanager")+" /startup\n") &&
 		!fileContainsRegex(autostart, `(?m)^Hidden=true$`) &&
-		strings.Contains(readFile(v.path(".config/mango/config.conf")), "bind=SUPER,d,spawn,misterdownloadmanager") {
+		mangoDefaultBinding(v.path(".config/mango/bindings.toml"), "SUPER+d") == "spawn,misterdownloadmanager" {
 		v.pass("Mister Download Manager uses its native tray startup and window activation")
 	} else {
 		v.fail("Mister Download Manager autostart or Mango binding is incomplete")
@@ -695,8 +750,7 @@ func (v *verifier) checkDesktopRuntime() {
 
 	if v.has("gui") {
 		copyqAutostart := readFile(v.path(".config/autostart/ahdg-copyq.desktop"))
-		mangoConfig := readFile(v.path(".config/mango/dms.conf"))
-		mangoMainConfig := readFile(v.path(".config/mango/config.conf"))
+		mangoConfig := readFile(v.path(".config/mango/dms.toml"))
 		mangoSessionStart := readFile(v.path(".local/bin/ahdg-mango-session-start"))
 		copyqService := commandOutput("systemctl", "--user", "cat", "copyq.service")
 		disableDmsClipboardService := commandOutput("systemctl", "--user", "cat", "ahdg-disable-dms-clipboard.service")
@@ -718,7 +772,7 @@ func (v *verifier) checkDesktopRuntime() {
 			strings.Contains(copyqService, "QT_QPA_PLATFORMTHEME=kde") &&
 			strings.Contains(copyqService, "QT_QPA_PLATFORMTHEME_QT6=kde") &&
 			strings.Contains(copyqService, "QT_PLUGIN_PATH=/nix/store/") &&
-			regexp.MustCompile(`(?m)^bind=Ctrl,grave,spawn,/nix/store/[^/]+-copyq-toggle$`).MatchString(mangoMainConfig) &&
+			mangoDefaultBinding(v.path(".config/mango/bindings.toml"), "Ctrl+grave") == "spawn,"+v.path(".local/bin/copyq-toggle") &&
 			!strings.Contains(mangoTarget, "xdg-desktop-autostart.target") {
 			v.pass("CopyQ owns Mango clipboard history as a restartable session service while DMS clipboard tracking stays disabled")
 		} else {
@@ -798,11 +852,12 @@ func (v *verifier) checkDesktopRuntime() {
 		} else {
 			v.fail("fcitx runtime is not currently owned by the system fcitx5 binary")
 		}
-		if commandOK("mango", "-p", "-c", v.path(".config/mango/config.conf")) {
+		if err := validateMangoConfig(v.path(".config/mango/config.toml")); err == nil {
 			v.pass("Mango config validates against the installed compositor")
 		} else {
-			v.fail("Mango config does not validate against the installed compositor")
+			v.fail("Mango config does not validate against the installed compositor: %v", err)
 		}
+		v.checkMangoSession()
 	}
 
 	if v.has("ghostty") {

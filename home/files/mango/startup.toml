@@ -1,0 +1,4 @@
+# Shared XDG applications run through the DMS session entrypoint in dms.toml.
+# This hardware helper only toggles the internal output with the lid state.
+[global]
+exec_once = ['~/.config/mango/scripts/lid-internal-output.sh']

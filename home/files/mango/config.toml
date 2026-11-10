@@ -1,0 +1,18 @@
+# MangoWM 0.18.5+ configuration. All included files use native TOML.
+# Home Manager installs these as writable files for GUI/theme integration.
+[global]
+enable_hotarea = 0
+allow_shortcuts_inhibit = 0
+circle_layout = ['tile', 'scroller']
+source = [
+  './env.toml',
+  './appearance.toml',
+  './monitors.toml',
+  './startup.toml',
+  './rules.toml',
+  './bindings.toml',
+  './cursor.toml',
+  './colors.toml',
+  './layout.toml',
+  './dms.toml',
+]

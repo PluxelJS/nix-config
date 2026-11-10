@@ -1,0 +1,191 @@
+[bind.default]
+##! 启动应用（Applications）
+# 终端（Terminal）
+'SUPER+t' = 'spawn,ghostty'
+# 文件管理器（File Manager）
+'SUPER+e' = 'spawn,dolphin'
+# 浏览器（Browser）
+'SUPER+b' = 'spawn_shell,~/.config/mango/scripts/browser-activate.sh'
+# 剪贴板面板（Clipboard）
+# Toggle using actual compositor visibility, recovering stale CopyQ state
+# only when opening the window.
+'Ctrl+grave' = 'spawn,@COPYQ_TOGGLE@'
+# 听歌识别（SongRec）
+'SUPER+SHIFT+m' = 'spawn,songrec gui-norecording'
+# 下载器（Mister Download Manager）：通过应用自己的 IPC 打开已有窗口
+'SUPER+d' = 'spawn,misterdownloadmanager'
+
+# Screenshot (mark-shot)
+# Ctrl+F1：区域截图 -> 进入 Mark Shot，默认 `move`
+'Ctrl+F1' = 'spawn_shell,~/.config/mango/scripts/screenshot.sh region clip'
+# Shift+F1：区域截图 -> 进入 Mark Shot，默认 `pen`
+'SHIFT+F1' = 'spawn_shell,~/.config/mango/scripts/screenshot.sh region annotate'
+# Shift+F3：全屏截图 -> 进入 Mark Shot，默认 `pen`
+'SHIFT+F3' = 'spawn_shell,~/.config/mango/scripts/screenshot.sh screen annotate'
+
+##! DMS（面板/小组件）
+###! 常用面板
+# 控制中心（Control Center）
+'SUPER+p' = 'spawn,dms ipc call control-center toggle'
+# 通知中心（Notifications）
+'SUPER+n' = 'spawn,dms ipc call notifications toggle'
+# 设置（Settings）
+'SUPER+comma' = 'spawn,dms ipc call settings focusOrToggle'
+# 便签/记事本（Notepad）
+'SUPER+SHIFT+n' = 'spawn,dms ipc call notepad toggle'
+
+###! 任务/电源
+# 任务管理器（Task Manager）
+'CTRL+ALT+Delete' = 'spawn,io.missioncenter.MissionCenter'
+# 电源菜单（Power Menu）
+'SUPER+Delete' = 'spawn,dms ipc call powermenu toggle'
+# 直接锁屏（Lock）
+'SUPER+l' = 'spawn,dms ipc call lock lock'
+# 休眠/睡眠（Suspend）
+'SUPER+SHIFT+l' = 'spawn,systemctl suspend'
+
+###! 速查
+# 快捷键一览（Cheatsheet）
+'SUPER+SHIFT+slash' = 'spawn,dms ipc call keybinds toggle mangowc'
+
+###! 调试
+# 记录当前聚焦窗口关键信息（追加写入）到 ~/.cache/mango/active-windows.log
+# 同时保存原始 dump 到 ~/.cache/mango/active-window/<时间>.txt（便于回溯）
+'CTRL+SHIFT+Delete' = 'spawn,~/.config/mango/scripts/dump-active-window.sh'
+
+##! 会话（Session）
+# 重载配置（Reload Config）
+'SUPER+SHIFT+r' = 'reload_config'
+# 退出 MangoWC（Quit, 防误触）
+'SUPER+CTRL+SHIFT+e' = 'quit'
+
+##! 快捷键（操作/导航/窗口/布局）
+###! 总览 / 切窗
+# 搜索（Spotlight，保留 Win+Tab 习惯）
+'SUPER+Tab' = 'spawn,dms ipc call spotlight toggle'
+# 快速总览
+'SUPER+space' = 'toggleoverview'
+# 互相切回最近窗口
+'Alt+Tab' = 'focuslast'
+
+###! 导航（焦点/工作区/显示器）
+# 方向聚焦（方向键优先）
+'SUPER+Left' = 'focusdir,left'
+'SUPER+Down' = 'focusdir,down'
+'SUPER+Up' = 'focusdir,up'
+'SUPER+Right' = 'focusdir,right'
+
+# 有窗口的 Tag 导航
+# Win + Shift + 滚轮：移动窗口
+'SUPER+CTRL+Left' = 'viewtoleft_have_client,0'
+'SUPER+CTRL+Right' = 'viewtoright_have_client,0'
+
+
+# 工作区（Tags）
+'SUPER+1' = 'view,1,0'
+'SUPER+2' = 'view,2,0'
+'SUPER+3' = 'view,3,0'
+'SUPER+4' = 'view,4,0'
+'SUPER+5' = 'view,5,0'
+'SUPER+6' = 'view,6,0'
+'SUPER+7' = 'view,7,0'
+'SUPER+8' = 'view,8,0'
+'SUPER+9' = 'view,9,0'
+'SUPER+0' = 'view,0,0'
+
+'SUPER+SHIFT+1' = 'tag,1,0'
+'SUPER+SHIFT+2' = 'tag,2,0'
+'SUPER+SHIFT+3' = 'tag,3,0'
+'SUPER+SHIFT+4' = 'tag,4,0'
+'SUPER+SHIFT+5' = 'tag,5,0'
+'SUPER+SHIFT+6' = 'tag,6,0'
+'SUPER+SHIFT+7' = 'tag,7,0'
+'SUPER+SHIFT+8' = 'tag,8,0'
+'SUPER+SHIFT+9' = 'tag,9,0'
+
+# 显示器（Monitors）
+'ALT+SHIFT+Left' = 'focusmon,left'
+'ALT+SHIFT+Right' = 'focusmon,right'
+
+###! 窗口管理（Window）
+# 关闭/浮动/全屏
+'SUPER+q' = 'killclient'
+'SUPER+SHIFT+q' = 'spawn_shell,sh ~/.config/mango/scripts/force-kill-focused.sh'
+'SUPER+w' = 'togglefloating'
+'SUPER+f' = 'togglefullscreen'
+'SUPER+SHIFT+f' = 'togglefakefullscreen'
+'SUPER+m' = 'togglemaximizescreen'
+# `global`：跨所有 Tag 可见；`overlay`：始终在顶层
+'SUPER+g' = 'toggleglobal'
+'SUPER+SHIFT+g' = 'toggleoverlay'
+# 居中当前窗口（浮动/Scroller）
+'SUPER+c' = 'centerwin'
+
+# Scratchpad
+'SUPER+SHIFT+s' = 'minimized'
+'SUPER+i' = 'restore_minimized'
+'SUPER+s' = 'toggle_scratchpad'
+
+# 编辑排布（平铺：交换位置）
+'SUPER+SHIFT+Left' = 'exchange_client,left'
+'SUPER+SHIFT+Down' = 'exchange_client,down'
+'SUPER+SHIFT+Up' = 'exchange_client,up'
+'SUPER+SHIFT+Right' = 'exchange_client,right'
+
+# 浮动几何（移动/缩放：像素级）
+'SUPER+SHIFT+ALT+Left' = 'movewin,-50,0'
+'SUPER+SHIFT+ALT+Down' = 'movewin,0,50'
+'SUPER+SHIFT+ALT+Up' = 'movewin,0,-50'
+'SUPER+SHIFT+ALT+Right' = 'movewin,50,0'
+'SUPER+ALT+Left' = 'resizewin,-50,0'
+'SUPER+ALT+Down' = 'resizewin,0,50'
+'SUPER+ALT+Up' = 'resizewin,0,-50'
+'SUPER+ALT+Right' = 'resizewin,50,0'
+# 浮动窗口预设尺寸（把“很小的浮动窗口”一键放大）
+'SUPER+ALT+Return' = 'resizewin,1400,900'
+'SUPER+ALT+SHIFT+Return' = 'resizewin,1600,900'
+
+###! 布局 / Scroller
+# 当前 tag：tile ↔ scroller 轮换
+'SUPER+r' = 'switch_layout'
+# scroller：窗口比例预设轮换
+'SUPER+ALT+r' = 'switch_proportion_preset'
+'SUPER+ALT+e' = 'set_proportion,1.0'
+'SUPER+ALT+x' = 'set_proportion,0.5'
+# 间距开关（不常用）
+'SUPER+ALT+g' = 'togglegaps'
+
+###! Master-Stack（非 scroller 时更有用）
+'SUPER+SHIFT+Return' = 'zoom'
+'SUPER+ALT+h' = 'setmfact,-10'
+'SUPER+ALT+l' = 'setmfact,+10'
+
+[bind.default.lock]
+
+###! 多媒体（音量/亮度/播放控制）
+# 你的“旋钮”大概率会发这些键（如果没反应，用 wev 查旋钮输出的键名再加 bind）
+'XF86AudioRaiseVolume' = 'spawn,dms ipc call audio increment 3'
+'XF86AudioLowerVolume' = 'spawn,dms ipc call audio decrement 3'
+'XF86AudioMute' = 'spawn,dms ipc call audio mute'
+'XF86AudioMicMute' = 'spawn,dms ipc call audio micmute'
+'XF86MonBrightnessUp' = 'spawn,dms ipc call brightness increment 5 ""'
+'XF86MonBrightnessDown' = 'spawn,dms ipc call brightness decrement 5 ""'
+'XF86AudioPlay' = 'spawn,dms ipc call mpris playPause'
+'XF86AudioNext' = 'spawn,dms ipc call mpris next'
+'XF86AudioPrev' = 'spawn,dms ipc call mpris previous'
+
+[axisbind.default]
+# Win + 滚轮：在 scroller 下当作 Win + 左右（切窗口/焦点）
+'SUPER+UP' = 'focusdir,left'
+'SUPER+DOWN' = 'focusdir,right'
+'SUPER+SHIFT+UP' = 'exchange_client,left'
+'SUPER+SHIFT+DOWN' = 'exchange_client,down'
+# Win + CTRL + 滚轮：切工作区（只在有窗口的 Tag 间跳）
+'SUPER+CTRL+UP' = 'viewtoleft_have_client'
+'SUPER+CTRL+DOWN' = 'viewtoright_have_client'
+
+[mousebind.default]
+
+# 鼠标拖动（移动/缩放）
+'SUPER+btn_left' = 'moveresize,curmove'
+'SUPER+btn_right' = 'moveresize,curresize'

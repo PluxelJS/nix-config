@@ -1,0 +1,7 @@
+[global]
+## Window rules entrypoint (split into multiple files)
+source = [
+  './rules/10-float-and-geometry.toml',
+  './rules/20-tags.toml',
+  './rules/90-games.toml',
+]

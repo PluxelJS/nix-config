@@ -1,4 +1,5 @@
+[global]
 ## Managed by Home Manager; independent of DMS-generated configuration.
 border_color = 0x6e738dff
-focus_color  = 0xb7bdf8ff
+focus_color = 0xb7bdf8ff
 urgent_color = 0xed8796ff

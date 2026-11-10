@@ -89,7 +89,8 @@ lib.mkIf config.ahdg.features.gui {
       TimeoutStopSec = 10;
       Environment = [
         "DMS_DISABLE_POLKIT=1"
-        "DMS_DEFAULT_LAUNCH_PREFIX=${pkgs.systemd}/bin/systemd-run --user --scope --collect --quiet --"
+        # systemd splits unquoted assignments on spaces, dropping the flags.
+        ''"DMS_DEFAULT_LAUNCH_PREFIX=${pkgs.systemd}/bin/systemd-run --user --scope --collect --quiet --"''
         "PATH=${config.home.homeDirectory}/.local/bin:${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
       ];
     };

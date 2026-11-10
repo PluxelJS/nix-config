@@ -35,10 +35,12 @@ lib.mkIf config.ahdg.features.gui {
       #!${pkgs.runtimeShell}
       set -eu
       export PATH="${config.home.homeDirectory}/.local/bin:${config.home.homeDirectory}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:$PATH"
-      # Import the compositor environment and recover session services before apps.
-      "${config.xdg.configHome}/mango/scripts/session-start.sh"
+      # Capture startup errors as well as application output in the journal.
       exec ${pkgs.systemd}/bin/systemd-cat --identifier=mango-autostart \
-        ${lib.getExe pkgs.dex} --autostart --environment X-Mango
+        ${pkgs.runtimeShell} -eu -c '
+          "${config.xdg.configHome}/mango/scripts/session-start.sh"
+          exec ${lib.getExe pkgs.dex} --autostart --environment X-Mango
+        '
     '';
   };
 

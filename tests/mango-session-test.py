@@ -27,14 +27,23 @@ class MangoSessionTest(unittest.TestCase):
                     'if [ "${UNLOADED_DMS:-}" = 1 ] && '
                     '[ "${0##*/}" = systemctl ] && '
                     '[ "$2" = reset-failed ]; then exit 1; fi\n'
+                    # Model dbus-broker forwarding activation env to systemd.
+                    'if [ "${0##*/}" = dbus-update-activation-environment ] && '
+                    '[ "$1" = GTK_IM_MODULE ]; then touch "$GTK_STATE"; fi\n'
+                    'if [ "${0##*/}" = systemctl ] && '
+                    '[ "$2" = unset-environment ]; then rm -f "$GTK_STATE"; fi\n'
+                    'if [ "${0##*/}" = systemctl ] && '
+                    '[ "$2" = start ] && [ -f "$GTK_STATE" ]; then exit 2; fi\n'
                 )
                 stub.chmod(0o755)
             env = dict(
                 os.environ,
                 PATH=f"{root}:/usr/bin:/bin",
+                XDG_CONFIG_HOME=directory,
                 XDG_RUNTIME_DIR=directory,
                 WAYLAND_DISPLAY="wayland-test",
                 CALL_LOG=str(log),
+                GTK_STATE=str(root / "gtk-environment"),
                 FAIL_IMPORT="1" if fail_import else "0",
                 UNLOADED_DMS="1" if unloaded_dms else "0",
             )

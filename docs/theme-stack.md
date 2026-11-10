@@ -59,10 +59,10 @@ expected to be mutable while the session is running:
 
 Those files may change live and should not become Home Manager symlinks.
 
-Mango loads Nix-managed `colors.conf`, `cursor.conf`, and `layout.conf` directly
+Mango loads Nix-managed `colors.toml`, `cursor.toml`, and `layout.toml` directly
 from `~/.config/mango/`. Home Manager refreshes these regular files on activation.
 DMS may still generate files under `mango/dms/`, but Mango does not source them.
-Monitor/output rules remain in `~/.config/mango/monitors.conf` so scale, mode,
+Monitor/output rules remain in `~/.config/mango/monitors.toml` so scale, mode,
 and position cannot be overwritten by DMS display profiles.
 
 ## Authority Rule

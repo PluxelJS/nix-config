@@ -16,16 +16,17 @@ type guiConfigImport struct {
 }
 
 var guiConfigImports = []guiConfigImport{
-	{title: "Mango appearance", from: ".config/mango/appearance.conf", to: "home/files/mango/appearance.conf"},
-	{title: "Mango root config", from: ".config/mango/config.conf", to: "home/files/mango/config.conf"},
-	{title: "Mango DMS bridge", from: ".config/mango/dms.conf", to: "home/files/mango/dms.conf"},
-	{title: "Mango environment", from: ".config/mango/env.conf", to: "home/files/mango/env.conf"},
-	{title: "Mango monitors", from: ".config/mango/monitors.conf", to: "home/files/mango/monitors.conf"},
-	{title: "Mango rules entrypoint", from: ".config/mango/rules.conf", to: "home/files/mango/rules.conf"},
-	{title: "Mango startup", from: ".config/mango/startup.conf", to: "home/files/mango/startup.conf"},
-	{title: "Mango geometry rules", from: ".config/mango/rules/10-float-and-geometry.conf", to: "home/files/mango/rules/10-float-and-geometry.conf"},
-	{title: "Mango tag rules", from: ".config/mango/rules/20-tags.conf", to: "home/files/mango/rules/20-tags.conf"},
-	{title: "Mango game rules", from: ".config/mango/rules/90-games.conf", to: "home/files/mango/rules/90-games.conf"},
+	{title: "Mango appearance", from: ".config/mango/appearance.toml", to: "home/files/mango/appearance.toml"},
+	{title: "Mango root config", from: ".config/mango/config.toml", to: "home/files/mango/config.toml"},
+	{title: "Mango keybindings", from: ".config/mango/bindings.toml", to: "home/files/mango/bindings.toml", transform: normalizeMangoBindings},
+	{title: "Mango DMS bridge", from: ".config/mango/dms.toml", to: "home/files/mango/dms.toml"},
+	{title: "Mango environment", from: ".config/mango/env.toml", to: "home/files/mango/env.toml"},
+	{title: "Mango monitors", from: ".config/mango/monitors.toml", to: "home/files/mango/monitors.toml"},
+	{title: "Mango rules entrypoint", from: ".config/mango/rules.toml", to: "home/files/mango/rules.toml"},
+	{title: "Mango startup", from: ".config/mango/startup.toml", to: "home/files/mango/startup.toml"},
+	{title: "Mango geometry rules", from: ".config/mango/rules/10-float-and-geometry.toml", to: "home/files/mango/rules/10-float-and-geometry.toml"},
+	{title: "Mango tag rules", from: ".config/mango/rules/20-tags.toml", to: "home/files/mango/rules/20-tags.toml"},
+	{title: "Mango game rules", from: ".config/mango/rules/90-games.toml", to: "home/files/mango/rules/90-games.toml"},
 	{title: "Ghostty config", from: ".config/ghostty/config", to: "home/files/ghostty/config"},
 	{title: "Dolphin config", from: ".config/dolphinrc", to: "home/files/dolphin/dolphinrc", transform: normalizeDolphinConfig},
 	{title: "Dolphin UI", from: ".local/share/kxmlgui5/dolphin/dolphinui.rc", to: "home/files/dolphin/dolphinui.rc"},
@@ -41,6 +42,11 @@ var guiConfigImports = []guiConfigImport{
 	{title: "fcitx quickphrase", from: ".config/fcitx5/conf/quickphrase.conf", to: "home/files/fcitx5/conf/quickphrase.conf"},
 	{title: "fcitx Wayland", from: ".config/fcitx5/conf/wayland.conf", to: "home/files/fcitx5/conf/wayland.conf"},
 	{title: "fcitx Wayland IM", from: ".config/fcitx5/conf/waylandim.conf", to: "home/files/fcitx5/conf/waylandim.conf"},
+}
+
+func normalizeMangoBindings(data []byte) []byte {
+	// Keep the Home Manager substitution portable when importing live config.
+	return bytes.ReplaceAll(data, []byte(filepath.Join(os.Getenv("HOME"), ".local/bin/copyq-toggle")), []byte("@COPYQ_TOGGLE@"))
 }
 
 func (a app) runPullGUIConfig(opts pullGUIConfigOptions) error {

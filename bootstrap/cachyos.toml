@@ -64,11 +64,10 @@ desktop = [
 [packages.extras]
 gui = ["baloo", "blueman", "easyeffects", "flatseal", "pavucontrol"]
 
-[aurCommands]
-mangowm-git = ["mango", "mmsg"]
-
 [aurPackages]
 desktop = [
+  # Older mangowc packages provide the same commands but cannot read this config.
+  "mangowm-git",
   "clash-party-bin",
   "polychromatic",
   "wps-office-cn",

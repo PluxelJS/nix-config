@@ -1,3 +1,4 @@
+[global]
 ## Managed by Home Manager; independent of DMS-generated configuration.
-cursor_size=24
-cursor_theme=Bibata-Modern-Ice
+cursor_size = 24
+cursor_theme = 'Bibata-Modern-Ice'

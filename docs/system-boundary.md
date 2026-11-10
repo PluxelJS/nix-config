@@ -129,7 +129,7 @@ Mango session startup is user-layer and Home Manager-owned:
   entry suppresses Shelly's legacy notification helper, avoiding duplicate
   checks and stale-settings errors during login.
 - Mango-only XDG entries use the extension desktop ID `OnlyShowIn=X-Mango;`, while the compositor's
-  `startup.conf` is reserved for one-shot session hardware helpers
+  `startup.toml` is reserved for one-shot session hardware helpers
 - unrelated package-provided XDG autostart entries and user overrides remain
   host/user state; this flake owns its explicitly declared entries, including
   MDM's application basename, and does not scan or delete unmanaged autostarts

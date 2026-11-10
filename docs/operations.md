@@ -3,6 +3,29 @@
 This document is the operator-facing reference for switching, cleanup,
 validation, and runtime-state expectations.
 
+## MangoWM configuration
+
+The compositor configuration targets MangoWM 0.18.5 and newer. All static
+files under `home/files/mango/` use native TOML, with keybindings in
+`bindings.toml` and the include list in `config.toml`. Environment, monitors,
+startup, rules, and visuals remain separate files. The host supplies
+`mangowm-git`; the older `mangowc-git` package is incompatible.
+
+Home Manager validates the installed TOML tree before retiring the old
+`.conf` files to `~/.local/state/mango/config-backups/`. This matters because
+Mango prefers `config.conf` over `config.toml`. If the compositor was upgraded
+while running, activation preserves a flattened copy of its former config
+through a temporary `/proc/<pid>/root/...` symlink. DMS can then reload the
+old session without losing shortcuts. The symlink stops resolving as soon as
+that compositor exits, so the next login automatically uses TOML.
+The new session removes the expired compatibility symlink during startup.
+An inherited `hyprshell.service` is restricted to Hyprland so starting the
+Mango graphical session cannot launch the legacy daemon.
+
+Validate changes with `python3 tests/mango-config-test.py` and
+`python3 tests/mango-session-test.py`. The first checks TOML syntax, the real
+Mango parser, and session startup in an isolated headless compositor.
+
 ## DMS recovery on MangoWC
 
 `dms.service` is the only DMS service. Home Manager supplies its unit while
@@ -30,6 +53,18 @@ Use systemd for manual recovery; do not start a separate `dms run` or kill all
 Quickshell processes. A frozen UI without a process exit may still require
 the explicit restart command. The former `ahdg-mango-dms.service` is removed
 by Home Manager when applying this configuration.
+
+If DMS never starts at login, check `mango-session.target` and
+`~/.local/share/sddm/wayland-session.log`. An `Unknown keyword: exec_once`
+error means the running Mango predates the configuration syntax. Use the
+host `mangowm-git` package expected by bootstrap, validate with
+`mango -p -c ~/.config/mango/config.toml`, then log out and back in after
+upgrading Mango. Reloading config cannot replace the running compositor;
+`/proc/$(pgrep -u "$USER" -x mango)/exe` pointing to a deleted executable is
+another sign that the session still uses the old binary.
+
+Startup-script output, including errors before DMS starts, is available with
+`journalctl --user -b -t mango-autostart`.
 
 ## Normal Workflow
 

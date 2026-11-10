@@ -1,0 +1,28 @@
+## Monitor rules
+## Each table matches a connector-name regex. Sizes/positions are pixels;
+## refresh is Hz, scale is a factor, rr is transform, and vrr is 0 or 1.
+
+## 27-inch 4K display at work.
+[[rule.monitor_rule]]
+name = '^DP-2$'
+width = 3840
+height = 2160
+refresh = 120
+x = 0
+y = 0
+scale = 2
+rr = 0
+vrr = 0
+
+
+## 27-inch 1440p display at home; HDMI connector numbering may vary.
+[[rule.monitor_rule]]
+name = '^HDMI.*$'
+width = 2560
+height = 1440
+refresh = 120
+x = 0
+y = 0
+scale = 1.25
+rr = 0
+vrr = 0

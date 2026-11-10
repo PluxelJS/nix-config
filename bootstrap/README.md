@@ -78,8 +78,9 @@ the foreground all-in-one flow.
 
 `bootstrap/cachyos.toml` stays intentionally small: profiles select feature
 names, package sections are plain package lists, `aurPackages.desktop` declares
-the package-exact AUR exceptions required by XDG defaults, and `aurCommands`
-declares command-based AUR checks such as MangoWM. Runtime dependency size is
+the package-exact AUR exceptions required by XDG defaults and MangoWM. The
+`mangowm-git` package is required explicitly: older packages provide the same
+commands but cannot parse the current configuration. Runtime dependency size is
 irrelevant here because fresh machines run the committed binary, not `go run`.
 
 `pull-gui-config` is the explicit reverse-import path for GUI-edited static

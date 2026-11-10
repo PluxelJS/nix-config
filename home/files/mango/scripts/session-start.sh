@@ -5,10 +5,22 @@ set -eu
 : "${XDG_RUNTIME_DIR:?}" "${WAYLAND_DISPLAY:?}"
 test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 
+# The upgrade bridge expires with the former compositor. Remove its dangling
+# entrypoint now that this session has successfully loaded the TOML config.
+mango_legacy_entrypoint="${XDG_CONFIG_HOME:-$HOME/.config}/mango/config.conf"
+if [ -L "$mango_legacy_entrypoint" ] && [ ! -e "$mango_legacy_entrypoint" ]; then
+  case "$(readlink "$mango_legacy_entrypoint")" in
+    /proc/[0-9]*/root/run/user/*/mango-upgrade-*.conf)
+      rm -f -- "$mango_legacy_entrypoint"
+      ;;
+  esac
+fi
+
 unset GTK_IM_MODULE
-systemctl --user unset-environment GTK_IM_MODULE
-# Clear the DBus value too, without reintroducing it into the user manager.
+# DBus brokers can forward activation-environment updates to systemd even
+# without --systemd. Clear DBus first, then remove the forwarded empty value.
 GTK_IM_MODULE= dbus-update-activation-environment GTK_IM_MODULE
+systemctl --user unset-environment GTK_IM_MODULE
 dbus-update-activation-environment --systemd \
   PATH XDG_DATA_DIRS XDG_CONFIG_DIRS DISPLAY XAUTHORITY MANGO_INSTANCE_SIGNATURE \
   XDG_MENU_PREFIX WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \

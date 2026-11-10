@@ -230,12 +230,12 @@ let
         sync_kde_color_sections "$config_home/kdeglobals" "$kde_color_scheme_file"
       fi
 
-      if [ -f "$config_home/mango/env.conf" ]; then
+      if [ -f "$config_home/mango/env.toml" ]; then
         sed -i \
-          -e "s/^env=GTK_THEME,.*/env=GTK_THEME,$gtk_theme_spec/" \
-          -e "s/^env=QT_QPA_PLATFORM,.*/env=QT_QPA_PLATFORM,wayland/" \
-          -e "s/^env=QT_QPA_PLATFORMTHEME,.*/env=QT_QPA_PLATFORMTHEME,kde/" \
-          "$config_home/mango/env.conf"
+          -e "s|^GTK_THEME = .*|GTK_THEME = \"$gtk_theme_spec\"|" \
+          -e 's|^QT_QPA_PLATFORM = .*|QT_QPA_PLATFORM = "wayland"|' \
+          -e 's|^QT_QPA_PLATFORMTHEME = .*|QT_QPA_PLATFORMTHEME = "kde"|' \
+          "$config_home/mango/env.toml"
       fi
 
       set -a

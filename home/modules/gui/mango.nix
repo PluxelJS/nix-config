@@ -25,19 +25,20 @@ let
     fi
   '';
   staticFiles = [
-    "colors.conf"
-    "cursor.conf"
-    "appearance.conf"
-    "config.conf"
-    "dms.conf"
-    "env.conf"
-    "layout.conf"
-    "monitors.conf"
-    "rules.conf"
-    "rules/10-float-and-geometry.conf"
-    "rules/20-tags.conf"
-    "rules/90-games.conf"
-    "startup.conf"
+    "colors.toml"
+    "cursor.toml"
+    "appearance.toml"
+    "config.toml"
+    "bindings.toml"
+    "dms.toml"
+    "env.toml"
+    "layout.toml"
+    "monitors.toml"
+    "rules.toml"
+    "rules/10-float-and-geometry.toml"
+    "rules/20-tags.toml"
+    "rules/90-games.toml"
+    "startup.toml"
   ];
   scriptFiles = [
     "scripts/browser-activate.sh"
@@ -64,7 +65,6 @@ lib.mkIf config.ahdg.features.gui {
 
   home.activation.installMangoConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     install -dm755 "${mangoTarget}"
-    rm -f "${mangoTarget}"/config.conf.backup*
     rm -f "${mangoTarget}/scripts/clipboard-image-dump.sh"
     rm -f "${mangoTarget}/dms/outputs.conf"
     rm -rf "${mangoTarget}/dms/profiles"
@@ -77,35 +77,74 @@ lib.mkIf config.ahdg.features.gui {
       install -Dm755 "${mangoSource}/${path}" "${mangoTarget}/${path}"
     '') scriptFiles}
 
-    upsert_runtime_kv() {
-      local target=$1
-      local key=$2
-      local value=$3
-
-      if grep -q "^$key=" "$target"; then
-        sed -i "s/^$key=.*/$key=$value/" "$target"
-      else
-        printf '%s=%s\n' "$key" "$value" >> "$target"
-      fi
-    }
-
-    upsert_runtime_kv "${mangoTarget}/cursor.conf" cursor_theme "${runtime.cursor.name}"
-    upsert_runtime_kv "${mangoTarget}/cursor.conf" cursor_size "${toString runtime.cursor.size}"
+    sed -i \
+      -e 's|^cursor_theme = .*|cursor_theme = ${builtins.toJSON runtime.cursor.name}|' \
+      -e 's|^cursor_size = .*|cursor_size = ${toString runtime.cursor.size}|' \
+      "${mangoTarget}/cursor.toml"
 
     sed -i \
-      -e 's/^env=GTK_THEME,.*/env=GTK_THEME,${runtime.gtk.themeSpec}/' \
-      -e 's/^env=XCURSOR_THEME,.*/env=XCURSOR_THEME,${runtime.cursor.name}/' \
-      -e 's/^env=XCURSOR_SIZE,.*/env=XCURSOR_SIZE,${toString runtime.cursor.size}/' \
-      "${mangoTarget}/env.conf"
+      -e 's|^GTK_THEME = .*|GTK_THEME = ${builtins.toJSON runtime.gtk.themeSpec}|' \
+      -e 's|^XCURSOR_THEME = .*|XCURSOR_THEME = ${builtins.toJSON runtime.cursor.name}|' \
+      -e 's|^XCURSOR_SIZE = .*|XCURSOR_SIZE = "${toString runtime.cursor.size}"|' \
+      "${mangoTarget}/env.toml"
 
     sed -i \
       -e 's|@COPYQ_TOGGLE@|${config.home.homeDirectory}/.local/bin/copyq-toggle|g' \
-      "${mangoTarget}/config.conf"
+      "${mangoTarget}/bindings.toml"
+
+    # Validate explicitly: config.conf takes precedence over config.toml, and
+    # Mango can report invalid options while still returning exit status zero.
+    if [[ -x /usr/bin/mango ]]; then
+      mango_config_check="$(/usr/bin/mango -p -c "${mangoTarget}/config.toml" 2>&1)" || {
+        printf '%s\n' "$mango_config_check" >&2
+        exit 1
+      }
+      if [[ "$mango_config_check" == *'[ERROR]'* || "$mango_config_check" == *'[WARN]'* ]]; then
+        printf '%s\n' "$mango_config_check" >&2
+        exit 1
+      fi
+    fi
+
+    # Retire the old entrypoint only after the new tree validates. Keep the
+    # user's former files together so config.conf cannot shadow TOML at login.
+    mango_pid="''${MANGO_INSTANCE_SIGNATURE:-}"
+    mango_pid="''${mango_pid##*/mango-}"
+    mango_pid="''${mango_pid%.sock}"
+    mango_outdated=0
+    if [[ -e "/proc/$mango_pid/exe" && ! /usr/bin/mango -ef "/proc/$mango_pid/exe" ]]; then
+      mango_outdated=1
+    fi
+    mango_legacy_backup=""
+    for path in ${lib.escapeShellArgs (map (lib.replaceStrings [ ".toml" ] [ ".conf" ]) (lib.remove "bindings.toml" staticFiles))}; do
+      # Keep an existing transition entrypoint across repeated switches.
+      if [[ "$path" == config.conf && "$mango_outdated" == 1 && -L "${mangoTarget}/$path" && \
+            "$(readlink "${mangoTarget}/$path")" == /proc/"$mango_pid"/root/* ]]; then
+        continue
+      fi
+      if [[ -e "${mangoTarget}/$path" || -L "${mangoTarget}/$path" ]]; then
+        if [[ -z "$mango_legacy_backup" ]]; then
+          mango_legacy_backup="${config.xdg.stateHome}/mango/config-backups/$(date +%Y%m%d-%H%M%S)-$$"
+        fi
+        install -dm700 "$mango_legacy_backup/$(dirname "$path")"
+        mv "${mangoTarget}/$path" "$mango_legacy_backup/$path"
+      fi
+    done
+
+    # DMS can reload Mango independently. Preserve the old config while an
+    # upgraded compositor is still running, rather than relying on no reload.
+    if [[ "$mango_outdated" == 1 && -n "$mango_legacy_backup" && -f "$mango_legacy_backup/config.conf" ]]; then
+      ${pkgs.python3}/bin/python3 ${../../files/mango/scripts/legacy-session-config.py} \
+        "$mango_legacy_backup" "${mangoTarget}" "$mango_pid" "/run/user/$(id -u)"
+    fi
 
     # Mango keeps bindings in memory. Reload only after all substitutions
     # are complete, so a switch never leaves it using the previous closure.
-    if [[ -n "''${MANGO_INSTANCE_SIGNATURE:-}" ]] && command -v mmsg >/dev/null 2>&1; then
-      mmsg dispatch reload_config
+    if [[ -n "''${MANGO_INSTANCE_SIGNATURE:-}" && -x /usr/bin/mmsg ]]; then
+      if [[ /usr/bin/mango -ef "/proc/$mango_pid/exe" ]]; then
+        /usr/bin/mmsg dispatch reload_config
+      else
+        printf '%s\n' 'Mango was upgraded; log out and back in to load the new compositor and TOML configuration.'
+      fi
     fi
   '';
 
@@ -131,4 +170,11 @@ lib.mkIf config.ahdg.features.gui {
       Wants=graphical-session.target
     '';
   };
+
+  # A legacy Hyprshell unit can be wanted by graphical-session.target. Its
+  # ExecStartPre shell check cannot skip ExecStart, so use a real condition.
+  xdg.configFile."systemd/user/hyprshell.service.d/desktop.conf".text = ''
+    [Unit]
+    ConditionEnvironment=XDG_CURRENT_DESKTOP=Hyprland
+  '';
 }

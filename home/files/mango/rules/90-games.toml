@@ -1,3 +1,4 @@
+[global]
 ## Gaming rules
 ##
 ## Mirrors your old Hyprland intent:
@@ -19,7 +20,8 @@
 # Tearing(Game mode)
 # - `force_tearing:1` 只有在 `allow_tearing` 允许时才会生效
 # - 推荐 `2`（FULLSCREEN_ONLY）：只允许全屏窗口 tearing，更安全
-allow_tearing=2
+allow_tearing = 2
+
 
 # 统一识别“游戏窗口”的 app_id 规则：
 # - Steam/Proton：steam_app_<app_id>
@@ -30,23 +32,49 @@ allow_tearing=2
 # 1) 你启动游戏后切到别的 tag，游戏窗口慢慢出来时不会落在你当前看的 tag
 # 2) 配合 is_tag_silent，游戏不会把 view 抢回去
 #
-# 如果你想换 Tag（例如 6），把下面所有 tags:7 同步改掉，并在 `rules/20-tags.conf`
+# 如果你想换 Tag（例如 6），把下面所有 tags:7 同步改掉，并在 `rules/20-tags.toml`
 # 里把 Steam 也改到同一个 Tag。
-window_rule=tags:7,app_id:^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$
+[[rule.window_rule]]
+tags = 7
+app_id = '^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$'
+
 
 # 不强制全屏：是否全屏遵照游戏自身设置（或你手动按 SUPER+f 切换）
-window_rule=force_tearing:1,app_id:^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$
+[[rule.window_rule]]
+force_tearing = 1
+app_id = '^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$'
+
 
 # 核心修复：阻止游戏在非当前 tag 时抢焦点（不切换 view，不抢输入焦点）
-window_rule=is_tag_silent:1,app_id:^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$
+[[rule.window_rule]]
+is_tag_silent = 1
+app_id = '^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$'
+
 
 # 降开销/降毛边：按需禁用效果
-window_rule=no_blur:1,app_id:^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$
-window_rule=no_shadow:1,app_id:^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$
-window_rule=no_border:1,app_id:^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$
-window_rule=no_radius:1,app_id:^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$
-window_rule=no_animation:1,app_id:^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$
+[[rule.window_rule]]
+no_blur = 1
+app_id = '^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$'
+
+[[rule.window_rule]]
+no_shadow = 1
+app_id = '^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$'
+
+[[rule.window_rule]]
+no_border = 1
+app_id = '^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$'
+
+[[rule.window_rule]]
+no_radius = 1
+app_id = '^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$'
+
+[[rule.window_rule]]
+no_animation = 1
+app_id = '^(steam_app_[0-9]+|steam_proton|wine|wine64|.*\.[eE][xX][eE])$'
+
 
 # Protontricks 直启的一些老 exe 在平铺下容易出现“看起来只有窗口状态变化才刷新”的错觉：
 # 让它默认浮动，避免频繁被平铺 resize（你仍可手动 SUPER+f 全屏）。
-window_rule=is_floating:1,app_id:^steam_proton$
+[[rule.window_rule]]
+is_floating = 1
+app_id = '^steam_proton$'

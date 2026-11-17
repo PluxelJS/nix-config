@@ -311,8 +311,8 @@ lib.mkIf config.ahdg.features.gui {
     settings = {
       # Avoid depending on a host geoclue agent; these coordinates are enough
       # for sunrise/sunset scheduling and keep the setup self-contained.
-      lat = 22.3;
-      lng = 114.2;
+      lat = lib.mkDefault 22.3;
+      lng = lib.mkDefault 114.2;
       usegeoclue = false;
       dbusserver = true;
       portal = true;

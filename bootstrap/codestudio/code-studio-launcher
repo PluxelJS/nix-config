@@ -28,7 +28,11 @@ ssh_home="$virtual_home/.ssh"
 user_data_dir="$share_root/code-studio/code-user-data"
 user_settings_dir="$user_data_dir/User"
 extensions_dir="$virtual_home/.vscode/extensions"
-codex_home="$virtual_home/.codex"
+# Home Manager maps CODEX_HOME through Flatpak's app-private .local persist.
+# Preserve that path so its shared config and existing login/session state are
+# used by both IDE tools and terminals. Standalone builds use the same private
+# physical directory before Home Manager overrides are available.
+codex_home="${CODEX_HOME:-$private_root/.local/share/codex}"
 zsh_config_dir="$config_root/zsh"
 nix_profile="$real_home/.local/state/nix/profiles/profile"
 host_code_dir="$real_home/code"
@@ -40,9 +44,9 @@ cli_only=0
 # VS Code terminals export VSCODE_* and ELECTRON_* variables. If Code Studio is
 # launched from such an environment, those values can redirect to the existing
 # editor instance or make Electron run in the wrong mode.
-while IFS= read -r env_name; do
+for env_name in "${!VSCODE_@}"; do
   unset "$env_name"
-done < <(compgen -A variable VSCODE_)
+done
 unset ELECTRON_RUN_AS_NODE ELECTRON_NO_ATTACH_CONSOLE CHROME_DESKTOP
 
 inherited_path="${PATH:-/app/bin:/usr/bin}"

@@ -15,7 +15,8 @@ if [[ -z "${HOME:-}" || ! -d "$HOME" ]]; then
   echo "The desktop user's HOME is missing or unavailable." >&2
   exit 1
 fi
-export USER="$(id -un)"
+USER="$(id -un)"
+export USER
 
 for arg in "$@"; do
   if [[ "$arg" == --apply ]]; then

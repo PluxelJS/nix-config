@@ -8,7 +8,7 @@ test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 unset GTK_IM_MODULE
 systemctl --user unset-environment GTK_IM_MODULE
 # Clear the DBus value too, without reintroducing it into the user manager.
-GTK_IM_MODULE= dbus-update-activation-environment GTK_IM_MODULE
+GTK_IM_MODULE='' dbus-update-activation-environment GTK_IM_MODULE
 dbus-update-activation-environment --systemd \
   PATH XDG_DATA_DIRS XDG_CONFIG_DIRS DISPLAY XAUTHORITY MANGO_INSTANCE_SIGNATURE \
   XDG_MENU_PREFIX WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \

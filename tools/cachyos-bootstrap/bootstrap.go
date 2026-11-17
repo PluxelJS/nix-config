@@ -99,23 +99,13 @@ func (a app) fillDefaultDepProfile(opts *depOptions) {
 		opts.profileExplicit = true
 	}
 	if opts.profile == "" {
-		if data, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), ".config", "ahdg", "profile")); err == nil {
-			opts.profile = strings.TrimSpace(string(data))
-		}
-	}
-	if opts.profile == "" {
-		opts.profile = "desktop"
+		_, opts.profile = deployedProfile(os.Getenv("HOME"))
 	}
 }
 
 func (a app) fillDefaultFlatpakProfile(opts *flatpakOptions) {
 	if opts.profile == "" {
-		if data, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), ".config", "ahdg", "profile")); err == nil {
-			opts.profile = strings.TrimSpace(string(data))
-		}
-	}
-	if opts.profile == "" {
-		opts.profile = "desktop"
+		_, opts.profile = deployedProfile(os.Getenv("HOME"))
 	}
 }
 
@@ -243,6 +233,10 @@ func (a app) depApplyCommand(opts depOptions) string {
 }
 
 func (a app) featuresFor(profile string, explicit bool) (map[string]bool, error) {
+	profileCfg, ok := a.cfg.Profiles[profile]
+	if !ok {
+		return nil, fmt.Errorf("unsupported profile: %s", profile)
+	}
 	if !explicit {
 		path := filepath.Join(os.Getenv("HOME"), ".config", "ahdg", "enabled-features")
 		if data, err := os.ReadFile(path); err == nil {
@@ -250,10 +244,6 @@ func (a app) featuresFor(profile string, explicit bool) (map[string]bool, error)
 		}
 	}
 
-	profileCfg, ok := a.cfg.Profiles[profile]
-	if !ok {
-		return nil, fmt.Errorf("unsupported profile: %s", profile)
-	}
 	features := make(map[string]bool)
 	for _, feature := range profileCfg.Features {
 		features[feature] = true

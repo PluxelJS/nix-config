@@ -92,7 +92,8 @@ def refresh(source):
             name = policy['asset'].format(tag=tag, version=new['version'])
             matches = [asset for asset in release['assets'] if asset['name'] == name]
             if len(matches) != 1:
-                raise ValueError(f"Expected one {name} asset in {source['repo']} {tag}")
+                available = ', '.join(asset['name'] for asset in release['assets'])
+                raise ValueError(f"Expected one {name} asset in {source['repo']} {tag}; available: {available}")
             asset = matches[0]
             new.update(name=name, assetId=asset['id'],
                        url=f"https://api.github.com/repos/{source['owner']}/{source['repo']}/releases/assets/{asset['id']}?download=1")
@@ -179,15 +180,15 @@ def main():
         (stage / 'sources.json').write_bytes(encode(sources))
         if args.flake:
             run(['nix', 'flake', 'update'], cwd=stage)
-        # Evaluate the full desktop configuration before touching the real locks.
-        run(['nix', 'eval', '--impure', '--raw',
-             f'path:{stage}#homeConfigurations.current.activationPackage.drvPath'], stdout=subprocess.DEVNULL)
+        # Check every shared profile and package without importing the invoking
+        # account's local module. Downloads and builds remain separate steps.
+        run(['nix', 'flake', 'check', '--no-build', f'path:{stage}'])
         updates = {'sources.json': encode(sources)}
         if args.flake:
             updates['flake.lock'] = (stage / 'flake.lock').read_bytes()
         publish(root, originals, updates)
     print('Locks updated. Review sources.json' + (' and flake.lock' if args.flake else '') +
-          '; Code Studio compatibility pins are unchanged.')
+          '. Update host packages, Flatpaks, mise tools, and Code Studio separately.')
 
 
 if __name__ == '__main__':

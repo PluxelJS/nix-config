@@ -16,7 +16,11 @@ class OAuthConfigTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         expr = f'''
-          let h = (builtins.getFlake {json.dumps("path:" + str(REPO))}).homeConfigurations.current;
+          let h = (builtins.getFlake {json.dumps("path:" + str(REPO))}).lib.mkHomeConfiguration {{
+            profile = "desktop";
+            username = "oauth-test";
+            homeDirectory = "/home/oauth-test";
+          }};
           in {{
             migration = h.config.home.activation.migrateGitOAuthHelpers.data;
             gitConfig = h.config.xdg.configFile."git/config".text;

@@ -133,8 +133,9 @@ class UpdateTests(unittest.TestCase):
                  patch.object(u, 'run', side_effect=command) as commands, \
                  patch.object(sys, 'argv', ['update-sources.py', '--flake']):
                 u.main()
-            self.assertEqual([call.args[0][1] for call in commands.call_args_list],
-                             ['flake', 'eval'])
+            self.assertEqual(commands.call_args_list[0].args[0], ['nix', 'flake', 'update'])
+            self.assertEqual(commands.call_args_list[1].args[0][:4],
+                             ['nix', 'flake', 'check', '--no-build'])
             self.assertEqual(json.loads((root / 'sources.json').read_text())['asset'], updated)
             self.assertEqual((root / 'flake.lock').read_bytes(), b'new flake')
 
@@ -148,7 +149,7 @@ class UpdateTests(unittest.TestCase):
             with patch.object(u, '__file__', str(root / 'tools/update-sources.py')), \
                  patch.object(u, 'copy_checkout'), \
                  patch.object(u, 'refresh', return_value=self.asset()), \
-                 patch.object(u, 'run', side_effect=subprocess.CalledProcessError(1, 'nix eval')), \
+                 patch.object(u, 'run', side_effect=subprocess.CalledProcessError(1, 'nix flake check')), \
                  patch.object(sys, 'argv', ['update-sources.py']):
                 with self.assertRaises(subprocess.CalledProcessError):
                     u.main()

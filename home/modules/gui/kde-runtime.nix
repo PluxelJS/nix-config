@@ -7,14 +7,7 @@
 let
   wrap = config.lib.nixGL.wrap;
   plasmaIntegration = pkgs.kdePackages.plasma-integration;
-  kdeThemeRuntime = pkgs.symlinkJoin {
-    name = "ahdg-kde-theme-runtime";
-    paths = [
-      plasmaIntegration
-      pkgs.darkly
-      pkgs.kdePackages.breeze
-    ];
-  };
+  kdeThemeRuntime = pkgs.kdeThemeRuntime;
   kdeConfigDirs = "${pkgs.kdePackages.plasma-workspace}/etc/xdg:/etc/xdg";
   kdeQtPluginPath = "${kdeThemeRuntime}/lib/qt-6/plugins";
   kdeDataDirs = "${kdeThemeRuntime}/share";
@@ -67,7 +60,9 @@ let
     # Ark's Compress/Extract actions are KFileItemAction Qt plugins, not
     # desktop service menus. They must be visible to Dolphin explicitly.
     export QT_PLUGIN_PATH=${lib.escapeShellArg "${pkgs.kdePackages.ark}/lib/qt-6/plugins"}:"$QT_PLUGIN_PATH"
-    export PATH=${lib.escapeShellArg (lib.makeBinPath [ arkLauncher ])}:''${PATH:-/usr/local/bin:/usr/bin}
+    export PATH=${
+      lib.escapeShellArg (lib.makeBinPath [ arkLauncher ])
+    }:''${PATH:-/usr/local/bin:/usr/bin}
     exec ${lib.getExe' dolphin "dolphin"} "$@"
   '';
   arkLauncher = pkgs.writeShellScriptBin "ark" ''
@@ -122,6 +117,7 @@ in
     # closure. nixGL only bridges host GL/EGL drivers; it does not lock or
     # generate any KDE UI configuration.
     ahdg.kde.runtime = {
+      qtPluginPath = kdeQtPluginPath;
       inherit
         ark
         arkLauncher
@@ -160,7 +156,8 @@ in
       pkgs.kdePackages.kio-extras
       pkgs.kdePackages.kio-fuse
       pkgs.kdePackages.kservice
-    ] ++ archiveBackends;
+    ]
+    ++ archiveBackends;
 
     # The profile copy has precedence even when CachyOS keeps equivalent KDE
     # packages installed for recovery or system-wide integrations.

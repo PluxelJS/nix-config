@@ -1,6 +1,6 @@
 app-id: io.github.trumank.CodeStudio
 runtime: org.freedesktop.Sdk
-runtime-version: "24.08"
+runtime-version: "26.08"
 sdk: org.freedesktop.Sdk
 command: code-studio
 build-options:
@@ -90,9 +90,7 @@ modules:
       - type: file
         path: modio-cog-blue.png
       - type: file
-        # VS Code 1.116.0 is a deliberate compatibility pin: newer tested
-        # 1.124.x / Electron 42 builds render fonts blurrier on this Wayland
-        # setup despite equivalent fontconfig visibility and settings.
-        url: https://vscode.download.prss.microsoft.com/dbazure/download/stable/560a9dba96f961efea7b1612916f89e5d5d4d679/code-stable-x64-1776214075.tar.gz
+        # VS Code 1.146.0 (stable). Recheck Wayland font rendering after upgrades.
+        url: https://vscode.download.prss.microsoft.com/dbazure/download/stable/69047191fc427f2f92828279aae1d90d8eeda7ab/code-stable-x64-1794340754.tar.gz
         dest-filename: code-stable-x64.tar.gz
-        sha256: ce87b613dc65a40304e100fc21a82271b023ef5837700f5797299041030524ba
+        sha256: cbdb7bde3d358c7297cf1d9d6adc16dfb1d0179501fb2c152df48593e39e3600

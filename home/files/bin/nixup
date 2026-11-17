@@ -64,7 +64,7 @@ repo="${AHDG_NIX_REPO:-${XDG_CONFIG_HOME:-$HOME/.config}/nix}"
 remote="${NIXUP_REMOTE:-origin}"
 branch="${NIXUP_BRANCH:-main}"
 
-if [[ ! -d "$repo/.git" ]]; then
+if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "nixup: not a Git checkout: $repo" >&2
   exit 1
 fi
@@ -73,24 +73,34 @@ if [[ ! -x "$repo/setup" ]]; then
   exit 1
 fi
 
-profile_file="${XDG_CONFIG_HOME:-$HOME/.config}/ahdg/profile"
+profile_file="${XDG_CONFIG_HOME:-$HOME/.config}/ahdg/base-profile"
+if [[ ! -s "$profile_file" ]]; then
+  profile_file="${XDG_CONFIG_HOME:-$HOME/.config}/ahdg/profile"
+fi
 profile=desktop
 if [[ -s "$profile_file" ]]; then
   profile="$(<"$profile_file")"
   profile="${profile//$'\n'/}"
 fi
+# Older generations only wrote deployment labels such as shell-minimal.
+profile="${profile%%-*}"
+resolve_flake() {
+  flake="$(python3 - "$repo/profiles.json" "$profile" <<'PY'
+import json
+import sys
+from pathlib import Path
 
-case "$profile" in
-  desktop) flake="current" ;;
-  shell) flake="current-shell" ;;
-  container) flake="current-container" ;;
-  *)
-    echo "nixup: unsupported active profile '$profile' in $profile_file" >&2
-    exit 1
-    ;;
-esac
+profiles = json.loads(Path(sys.argv[1]).read_text())
+profile = sys.argv[2]
+if profile not in profiles:
+    raise SystemExit(f"nixup: unsupported active profile {profile!r}")
+print(profiles[profile]["flake"])
+PY
+  )"
+}
 
 if [[ "$mode" == local ]]; then
+  resolve_flake
   export NIX_CONFIG=$'experimental-features = nix-command flakes\naccept-flake-config = true'
   echo "Applying local profile '$profile' from $repo (including uncommitted files)..."
   nix run --impure "path:$repo#home-manager" -- \
@@ -160,17 +170,16 @@ applied="$(git -C "$repo" rev-parse HEAD)"
 
 echo
 echo "Applying profile '$profile' from Nix config ${applied:0:12}..."
-if [[ "$mode" == latest ]]; then
+if [[ "$mode" == latest || "$mode" == home ]]; then
+  resolve_flake
   export NIX_CONFIG=$'experimental-features = nix-command flakes\naccept-flake-config = true'
-  echo "Updating flake inputs and desktop assets (keeping Code Studio compatibility pins)..."
-  (
-    cd "$repo"
-    python3 tools/update-sources.py --flake
-  )
-  nix run --impure "$repo#home-manager" -- \
-    switch --flake "$repo#$flake" -b pre-nix --impure
-elif [[ "$mode" == home ]]; then
-  export NIX_CONFIG=$'experimental-features = nix-command flakes\naccept-flake-config = true'
+  if [[ "$mode" == latest ]]; then
+    echo "Updating flake inputs and desktop assets..."
+    (
+      cd "$repo"
+      python3 tools/update-sources.py --flake
+    )
+  fi
   nix run --impure "$repo#home-manager" -- \
     switch --flake "$repo#$flake" -b pre-nix --impure
 else

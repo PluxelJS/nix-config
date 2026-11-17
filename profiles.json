@@ -1,0 +1,26 @@
+{
+  "desktop": {
+    "flake": "current",
+    "features": [
+      "fastfetch",
+      "ghostty",
+      "desktopXdg",
+      "fonts",
+      "gui",
+      "localsend",
+      "devRuntime",
+      "portal",
+      "flatpak",
+      "graphics",
+      "themeRuntime"
+    ]
+  },
+  "shell": {
+    "flake": "current-shell",
+    "features": ["fonts"]
+  },
+  "container": {
+    "flake": "current-container",
+    "features": []
+  }
+}

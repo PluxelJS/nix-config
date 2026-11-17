@@ -1,41 +1,41 @@
 {
   "chatgpt": {
-    "hash": "sha256-g1anghkwsTW3QTR/rMvEPhaStEJMPqtxCpr1bAvrsTU=",
+    "hash": "sha256-S0Q7xVc1ChsZO8LxuuIHyeo8n7XZT3yUpdPbqotVI1I=",
     "kind": "file",
     "name": "chatgpt_amd64.deb",
     "update": {
       "type": "url"
     },
     "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb",
-    "version": "rolling-8356a7821930"
+    "version": "rolling-4b443bc55735"
   },
   "mark-shot": {
-    "assetId": 696907539,
-    "hash": "sha256-POsX43OgIPAQJ2UjHjMUL/AJUT/G4V/yfugRHUA/ZQU=",
+    "assetId": 756739244,
+    "hash": "sha256-ZGA7pzgHjSZcWWq1Y7RkbIv1Jw9sHymM9rk4NHTb1kQ=",
     "kind": "file",
-    "name": "mark-shot-v0.1.62-linux-x86_64.tar.gz",
+    "name": "mark-shot-native-0.2.1-linux-x86_64.tar.gz",
     "owner": "jswysnemc",
     "repo": "mark-shot",
     "update": {
-      "asset": "mark-shot-{tag}-linux-x86_64.tar.gz",
+      "asset": "mark-shot-native-{version}-linux-x86_64.tar.gz",
       "type": "release"
     },
-    "url": "https://api.github.com/repos/jswysnemc/mark-shot/releases/assets/696907539?download=1",
-    "version": "0.1.62"
+    "url": "https://api.github.com/repos/jswysnemc/mark-shot/releases/assets/756739244?download=1",
+    "version": "0.2.1"
   },
   "meatshell": {
-    "assetId": 723355374,
-    "hash": "sha256-roDx/V9FUylcu1w2QouX6NKlYDbr2JAvR+Jvzve84eQ=",
+    "assetId": 750155726,
+    "hash": "sha256-lOzHHf0kHlnTp+wTZb9Z8rEuXoYPvPtXz85Z99gIC7w=",
     "kind": "file",
-    "name": "meatshell-v0.8.2-linux-x86_64.tar.gz",
+    "name": "meatshell-v0.8.3-linux-x86_64.tar.gz",
     "owner": "jeff141",
     "repo": "meatshell",
     "update": {
       "asset": "meatshell-{tag}-linux-x86_64.tar.gz",
       "type": "release"
     },
-    "url": "https://api.github.com/repos/jeff141/meatshell/releases/assets/723355374?download=1",
-    "version": "0.8.2"
+    "url": "https://api.github.com/repos/jeff141/meatshell/releases/assets/750155726?download=1",
+    "version": "0.8.3"
   },
   "misterdownloadmanager": {
     "assetId": 729154124,
@@ -52,8 +52,8 @@
     "version": "0.5.2"
   },
   "wanxiang-base": {
-    "assetId": 727917723,
-    "hash": "sha256-bztQo8v2Yie4+MSQrvxnFakiQ+7A0+q2uSB0HNLAfNY=",
+    "assetId": 746092731,
+    "hash": "sha256-KpTEiqUeqy3iC0/cieBlwFyCiHWyuzM2poD3wUDvCI0=",
     "kind": "file",
     "name": "rime-wanxiang-base.zip",
     "owner": "amzxyz",
@@ -62,12 +62,12 @@
       "asset": "rime-wanxiang-base.zip",
       "type": "release"
     },
-    "url": "https://api.github.com/repos/amzxyz/rime-wanxiang/releases/assets/727917723?download=1",
-    "version": "18.1.11"
+    "url": "https://api.github.com/repos/amzxyz/rime-wanxiang/releases/assets/746092731?download=1",
+    "version": "18.1.13"
   },
   "wanxiang-grammar": {
-    "assetId": 729644630,
-    "hash": "sha256-NFe2n1/g/E9dIRyHi7+i4jYbkGOZUsmEXI4x6dBHzeY=",
+    "assetId": 747939897,
+    "hash": "sha256-1PZDViMXZP8nt5ybDbec2dZlATRkz1VE4vvZpx4PHFo=",
     "kind": "file",
     "name": "wanxiang-lts-zh-hans.gram",
     "owner": "amzxyz",
@@ -77,7 +77,7 @@
       "tag": "LTS",
       "type": "release"
     },
-    "url": "https://api.github.com/repos/amzxyz/rime-wanxiang-data/releases/assets/729644630?download=1",
+    "url": "https://api.github.com/repos/amzxyz/rime-wanxiang-data/releases/assets/747939897?download=1",
     "version": "LTS"
   },
   "yazi-flavors": {

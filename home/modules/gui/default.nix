@@ -6,6 +6,7 @@
     ./theme-switching.nix
     ./assets.nix
     ./autostart.nix
+    ./clipboard.nix
     ./desktop-apps.nix
     ./download-manager.nix
     ./kde-runtime.nix

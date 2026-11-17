@@ -343,18 +343,18 @@ in
   ];
 
   home.sessionVariables = {
+    EDITOR = lib.mkDefault (if cfg.desktopXdg then kateBlockingCommand else "micro");
+    VISUAL = lib.mkDefault config.home.sessionVariables.EDITOR;
     PAGER = "less";
     LESSHISTFILE = "${config.xdg.cacheHome}/less/history";
     TERMINFO_DIRS = "${config.home.profileDirectory}/share/terminfo:/nix/var/nix/profiles/default/share/terminfo:/usr/share/terminfo";
-  }
-  // lib.optionalAttrs cfg.desktopXdg {
-    EDITOR = kateBlockingCommand;
-    VISUAL = kateBlockingCommand;
   }
   // lib.optionalAttrs config.ahdg.features.ghostty {
     ELECTRON_OZONE_PLATFORM_HINT = "auto";
     TERMINAL = "ghostty";
   };
+
+  programs.micro.enable = !cfg.desktopXdg;
 
   home.activation.prepareWritableMimeApps = lib.mkIf cfg.desktopXdg (
     lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''

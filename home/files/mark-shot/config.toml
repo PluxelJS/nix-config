@@ -1,0 +1,7 @@
+[startup]
+default_tool = "selection"
+fullscreen_default_tool = "selection"
+default_color = "#FF4D4D"
+
+[window_detection]
+enabled = false

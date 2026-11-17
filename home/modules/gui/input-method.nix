@@ -31,7 +31,9 @@ let
   inputMethodVariableNames = lib.attrNames inputMethodEnvironment;
   inputMethodDbusVariableNames = inputMethodUnsetVariableNames ++ inputMethodVariableNames;
   inputMethodExports = lib.concatStringsSep "\n" (
-    lib.mapAttrsToList (name: value: "export ${name}=${lib.escapeShellArg value}") inputMethodEnvironment
+    lib.mapAttrsToList (
+      name: value: "export ${name}=${lib.escapeShellArg value}"
+    ) inputMethodEnvironment
   );
   # Versions, immutable release asset IDs and hashes are refreshed together.
   wanxiangBase = pkgs.desktopSources.wanxiang-base.src;

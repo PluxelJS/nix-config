@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   # LocalSend is a Flutter/GTK application. On the non-NixOS CachyOS host it
   # needs the same host GL bridge as the other Nix-managed GPU applications.

@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   mkAutostart =
     {
@@ -47,11 +52,19 @@ lib.mkIf config.ahdg.features.gui {
     # launcher as the sole entry, also shadowing the renamed application's ID.
     "autostart/mihomo-party.desktop" = {
       force = true;
-      text = mkAutostart { name = "Mihomo vendor autostart disabled"; exec = "/usr/bin/clash-party"; hidden = true; };
+      text = mkAutostart {
+        name = "Mihomo vendor autostart disabled";
+        exec = "/usr/bin/clash-party";
+        hidden = true;
+      };
     };
     "autostart/clash-party.desktop" = {
       force = true;
-      text = mkAutostart { name = "Clash Party vendor autostart disabled"; exec = "/usr/bin/clash-party"; hidden = true; };
+      text = mkAutostart {
+        name = "Clash Party vendor autostart disabled";
+        exec = "/usr/bin/clash-party";
+        hidden = true;
+      };
     };
 
     "autostart/ahdg-copyq.desktop".text = mkAutostart {

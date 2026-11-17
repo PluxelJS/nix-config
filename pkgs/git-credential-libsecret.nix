@@ -1,4 +1,10 @@
-{ lib, stdenv, git, libsecret, pkg-config }:
+{
+  lib,
+  stdenv,
+  git,
+  libsecret,
+  pkg-config,
+}:
 
 # Git's helper mixes SecretService reads with backend-selected writes/erases.
 # In Flatpak, libsecret selects its portal file backend for the latter, so
@@ -11,7 +17,10 @@ stdenv.mkDerivation {
   strictDeps = true;
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [ libsecret ];
-  makeFlags = [ "-C" "contrib/credential/libsecret" ];
+  makeFlags = [
+    "-C"
+    "contrib/credential/libsecret"
+  ];
   installFlags = [ "gitexecdir=$(out)/bin" ];
 
   meta = {

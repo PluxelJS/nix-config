@@ -88,7 +88,8 @@ in
 
   home.packages = [
     pkgs.git-credential-oauth
-  ] ++ lib.optional desktop walletHelper;
+  ]
+  ++ lib.optional desktop walletHelper;
 
   programs.git = {
     enable = true;

@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 lib.mkIf config.ahdg.features.fastfetch {
   home.packages = [ pkgs.fastfetch ];
 

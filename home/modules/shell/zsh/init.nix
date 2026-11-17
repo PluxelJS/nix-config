@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   zshSnippetDir = ../../../files/zsh;
 
@@ -83,7 +88,8 @@ let
     export SDL_IM_MODULE="''${SDL_IM_MODULE:-fcitx}"
     export GLFW_IM_MODULE="''${GLFW_IM_MODULE:-ibus}"
   '';
-in {
+in
+{
   programs.zsh = {
     completionInit = ''
       autoload -U compinit

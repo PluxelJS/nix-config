@@ -1,186 +1,72 @@
-# Theme Stack Policy
+# Themes, fonts and runtime colors
 
-This document defines the ownership boundary between Nix-managed theme assets
-and DMS-generated runtime colors.
+| Surface | Selection | Owner |
+| --- | --- | --- |
+| Light palette | Catppuccin Latte, Lavender accent | Nix assets; `ahdg-theme` applies it |
+| Dark palette | Catppuccin Macchiato, Lavender accent; default mode | Nix assets; `ahdg-theme` applies it |
+| Qt widget style | Darkly, matching Nix KDE plugins | Nix |
+| Icons | Papirus with Breeze resources | Nix |
+| Cursor | Bibata Modern Ice, size 24 | Nix |
+| UI fonts | Inter with Source Han CJK fallbacks | Nix fontconfig |
+| Monospace | Maple Mono NF CN | Nix fontconfig/editor defaults |
+| Ghostty color overlay | `~/.config/ghostty/config-dankcolors` | DMS, writable |
+| Mango colors, cursor, layout and monitors | `home/files/mango/` | Nix |
 
-## Current Canonical Theme Stack
+Theme options live in `home/modules/gui/theme-policy.nix`. The runtime module
+resolves both light/dark assets; GTK, Plasma and Flatpak consume the same
+names. Fontconfig policy lives in `fontconfig.nix`. Add non-nixpkgs fonts to
+`home/assets/fonts/custom/`; they are copied to `~/.local/share/fonts/custom/`.
 
-- Day mode: `Catppuccin Latte + Lavender`
-- Night mode: `Catppuccin Macchiato + Lavender`
-- Default activation baseline: night mode
-- Optional runtime mode switcher: `darkman`
-- Icons: `Papirus`
-- Cursor: `Bibata-Modern-Ice`
+## Change mode
 
-Important:
+```bash
+ahdg-theme apply light
+ahdg-theme apply dark
+```
 
-- The active Catppuccin desktop palette is selected at runtime. Nix installs
-  both `Latte + Lavender` and `Macchiato + Lavender` assets.
-- The default source of truth is the declarative dark baseline plus the shared
-  `ahdg-theme` apply script. `darkman` is only the optional scheduler layer.
-- DMS owns generated terminal colors; Mango visuals are managed by Nix.
+These explicit commands update toolkit/session values and KDE preferences.
+Home Manager activation invokes the apply command with `--preserve-kde`, so
+existing writable KDE GUI choices survive switches. Missing KDE files are
+seeded from `home/files/kde/` and `home/files/dolphin/`.
 
-## Nix-Owned Theme Assets
+The generated session environment is
+`~/.config/ahdg/theme/session.env`. Dolphin and portal services read it;
+the apply command refreshes the relevant services. Apps that follow GTK/KDE
+or the XDG Settings portal inherit the mode without per-app theme hooks.
 
-These assets are declaratively sourced from nixpkgs and projected into the user
-environment by Home Manager:
+To enable automatic scheduling in `~/.config/ahdg/home.nix`:
 
-- `pkgs.catppuccin-gtk`
-- `pkgs.catppuccin-kde`
-- `pkgs.papirus-icon-theme`
-- `pkgs.bibata-cursors`
-- `pkgs.kdePackages.breeze-icons`
-- font packages and fontconfig rules
+```nix
+{ ... }:
+{
+  ahdg.theme.autoSwitch.enable = true;
+  services.darkman.settings = {
+    lat = 25.0;
+    lng = 121.5;
+  };
+}
+```
 
-`home.pointerCursor` publishes the Bibata package, Xcursor search path,
-Xresources values, and both modern and legacy default-theme inheritance links.
-GTK, KDE, Mango, portals, and Flatpak-facing copies all consume that same
-cursor name and size.
+Set latitude/longitude for the intended location; without overrides, the
+repository defaults are `22.3`, `114.2`. Darkman supplies the optional
+scheduler and Settings portal backend. With
+auto-switching disabled, Settings uses GTK/KDE. Keep session variables in
+the host session and theme environment file so DBus-activated applications
+receive the same values.
 
-Darkly and Breeze are part of the Nix KDE closure, so their Qt/KDE plugins
-match the Nix application runtime. The host graphics driver is attached with
-nixGL and does not participate in Qt plugin selection.
+## Mutable files and Flatpak copies
 
-Nix ownership includes both of these delivery modes:
+DMS writes only the Ghostty overlay used by this configuration. Mango loads
+its Nix-managed `colors.conf`, `cursor.conf`, `layout.conf` and `monitors.conf`;
+it does not source DMS-generated Mango fragments. Preserve monitor rules in
+the repository to keep scale, mode and placement consistent.
 
-- symlinked assets under `~/.config` / `~/.local/share`
-- materialized regular files/directories copied from Nix store for Flatpak or
-  sandbox compatibility
+Fontconfig, GTK and scanned theme/icon/cursor/Fcitx resources are materialized
+as regular files or directories for Flatpak visibility. Nix still owns those
+assets and refreshes them on switch. KDE preference files and DMS colors
+remain writable state. See [ownership](system-boundary.md).
 
-Materialized files are still Nix-controlled. They are regenerated on
-`home-manager switch`.
-
-## DMS-Owned Runtime Outputs
-
-DMS remains the owner only for runtime-generated visual/session outputs that are
-expected to be mutable while the session is running:
-
-- `~/.config/ghostty/config-dankcolors`
-
-Those files may change live and should not become Home Manager symlinks.
-
-Mango loads Nix-managed `colors.conf`, `cursor.conf`, and `layout.conf` directly
-from `~/.config/mango/`. Home Manager refreshes these regular files on activation.
-DMS may still generate files under `mango/dms/`, but Mango does not source them.
-Monitor/output rules remain in `~/.config/mango/monitors.conf` so scale, mode,
-and position cannot be overwritten by DMS display profiles.
-
-## Authority Rule
-
-The policy is:
-
-- Nix is the source of truth for theme assets, default toolkit values, font
-  policy, and explicit theme-switch tooling such as `ahdg-theme`.
-- GUI-editable preference files should normally be seeded with defaults once and
-  then remain user-owned unless there is a clear reason to keep enforcing them.
-- DMS is only the source of truth for runtime-generated terminal colors.
-
-This means:
-
-- GTK, KDE, portal, icons, cursors, and theme assets should prefer Nix.
-- MangoWC visuals and monitor/output rules are managed by Nix.
-- Terminal/TUI app themes such as `yazi` do not conflict with DMS and should be
-  Nix-managed if we want a pinned reproducible theme.
-
-Portal-specific rule:
-
-- `org.freedesktop.impl.portal.Settings` should prefer `darkman` only when
-  auto-switching is enabled. Otherwise it should fall back to the GTK/KDE
-  backends so the declarative dark baseline remains authoritative.
-- `xdg-desktop-portal` backends that need toolkit environment should read
-  `~/.config/ahdg/theme/session.env`.
-- Do not rely on ad-hoc session import timing as the primary mechanism for
-  portal theming, because DBus/systemd user activation can otherwise start the
-  same GUI app under a different theme context.
-- Home Manager activation invokes `ahdg-theme` with `--preserve-kde`; it may
-  refresh GTK/session state but cannot overwrite KDE GUI choices. Running
-  `ahdg-theme apply light|dark` directly is an explicit request to update KDE.
-
-## Current Nix-Managed Theme Surfaces
-
-The following app-facing theme integrations are already expected to stay
-Nix-managed and not DMS-managed:
-
-- GTK theme assets plus initial toolkit defaults
-- KDE color scheme assets, look-and-feel packages, window decoration, and
-  initial toolkit defaults
-- optional `darkman` mode switch hooks and the shared `ahdg-theme` apply script
-- icon and cursor assets
-- `fcitx5` Catppuccin theme assets
-- `yazi` Catppuccin flavor
-- `bat` / `delta` Catppuccin syntax theme selection
-
-## App Theme Admission Rule
-
-New app-specific theme integrations should still be added only when the app
-runtime itself is managed by Nix or Home Manager.
-
-When an app exposes its own GUI settings, Nix should normally provide only the
-assets and first-run defaults, then leave the mutable preference files to the
-app.
-
-Practical rule:
-
-- new theme ports: Nix-managed apps only
-- GUI-editable app configs: seed defaults, do not keep forcing them
-- system-installed apps: do not add new theme ports by default
-- if a system app only needs to follow toolkit/session theme settings, let GTK,
-  KDE, portal, icon, and cursor policy handle it implicitly
-
-## Grandfathered Exceptions
-
-There is one existing user-config case where the runtime binary is system-owned
-but the policy/data layer is still intentionally Nix-owned:
-
-- `fcitx5`: runtime stays on the host side, but Nix owns the config, theme
-  assets, Rime baseline payload, and desktop/session environment policy
-
-`dolphin` is now Nix-owned and reads `~/.config/ahdg/theme/session.env` through
-its daemon. Its GUI preference files are still only seeded with defaults and
-are never continuously enforced by Home Manager.
-
-These cases are not a reason to expand new app theming to unrelated
-system-installed apps.
-
-## Code Studio Boundary
-
-Code Studio is the sole declared VS Code-family editor. Its runtime is built
-from the compatibility-pinned local Flatpak manifest, while Home Manager owns
-its desktop bridge and shared theme/font/input integration. Generic editor
-window matching may still recognize upstream executable names, but that does
-not install VS Code, VSCodium, or Code OSS.
-
-## GTK Direction
-
-`catppuccin/gtk` is archived upstream. Keeping it is still valid if visual
-consistency matters more than upstream churn, but it should be treated as a
-frozen theme source.
-
-If GTK is migrated away from Catppuccin, the preferred direction is:
-
-- use an actively maintained GTK theme in Nix
-- keep KDE/icon/cursor ownership unchanged
-- avoid moving GTK theme generation into DMS unless the whole desktop is meant
-  to become wallpaper-reactive
-
-## Light/Dark Split
-
-The active split is:
-
-- light: `Latte`
-- dark: `Macchiato`
-- accent: `Lavender`
-
-The efficient path is to use system-level mechanisms first:
-
-- apps that support the XDG Settings portal follow `darkman` when auto-switching
-  is enabled, otherwise they follow GTK/KDE state directly
-- GTK follows `gtk-3.0/settings.ini`, `gtk-4.0`, `gsettings`, and xsettings
-  after the initial defaults are seeded
-- KDE/Qt follows `kdeglobals`, KDE color schemes, and the KDE platform theme
-  after the initial defaults are seeded
-- daemonized services such as Dolphin and portal backends read
-  `~/.config/ahdg/theme/session.env` and are restarted by `ahdg-theme`
-
-Avoid adding app-specific theme hooks unless an app cannot follow one of those
-system surfaces.
+New application theme ports should accompany a managed application runtime.
+Prefer first-run defaults and toolkit/portal settings over continually
+rewriting GUI preferences. Fcitx is the existing split case: its runtime is
+host-owned while Nix manages input policy, theme and Rime resources.

@@ -1,114 +1,77 @@
-# Git OAuth and GitHub CLI Authentication
+# Git OAuth and GitHub CLI
 
-Home Manager owns the Git HTTPS credential-helper policy in
-`home/modules/git.nix`. The desktop profile uses this order:
+Home Manager declares Git's HTTPS helper chain in `home/modules/git.nix`:
 
-1. Reset inherited credential helpers.
-2. Read stored credentials through `git-credential-libsecret` and the desktop
-   Secret Service (KWallet on this workstation).
-3. Run `git-credential-oauth` when new credentials are needed.
+| Profile | Storage helper | Login helper |
+| --- | --- | --- |
+| Desktop GUI | Patched `git-credential-libsecret`, using the desktop Secret Service/KWallet | `git-credential-oauth` browser flow |
+| Shell/container | Git memory cache, timeout 2,592,000 seconds (30 days) | OAuth device flow |
 
-The wallet helper is built from the locked Git source with
-`pkgs/git-credential-libsecret.nix`; both helpers use absolute Nix store paths.
-The main nixpkgs input pins both OAuth and its Go build toolchain, so routine
-flake updates advance them together. Code Studio and managed
-JetBrains Flatpaks read the same host Git config and can reach the same desktop
-Secret Service; their own Git executables can call these helpers too.
+The chain resets inherited helpers, reads storage first, then requests OAuth
+when needed. Helpers use absolute Nix store paths so sandbox Git can call
+them. Desktop credentials survive reboots if the wallet is available and
+unlocked. The memory cache is lost on daemon exit or reboot. Neither policy
+extends a provider's token lifetime; expiry, revocation and organization
+rules still apply. Refresh tokens can renew access when the provider supports
+them.
 
-The wallet helper's patch keeps reads, writes, and erases on SecretService.
-Upstream mixes direct SecretService reads with backend-selected writes/erases;
-inside Flatpak, libsecret selects the portal's app-private file backend for
-the latter. A successful login is then saved somewhere the next read does not
-search, causing repeated browser prompts. `SECRET_BACKEND=service` does not
-override that Flatpak auto-selection. This is a storage mismatch, not a short
-OAuth lifetime. The patch uses the same system wallet for all operations.
-Existing tokens in the private backend are not automatically imported; a new
-login saves to the correct wallet, or a targeted local migration can preserve
-the token and refresh token without exposing either in logs.
+## Use HTTPS
 
-## Login Lifetime
-
-On the desktop, credentials persist in the system wallet across reboots. There
-is no local cache timeout that forces another browser login every few hours.
-The wallet must be available and unlocked. Provider expiry, revocation, and
-organization policy still apply; when the provider supplies a refresh token,
-the helper can use it to renew access without another browser login.
-
-The shell/container profiles have no managed desktop wallet. They instead use
-an in-memory cache with a 30-day timeout (`2592000` seconds), followed by OAuth
-device flow. Restarting the cache daemon or machine clears that cache early.
-The timeout does not extend a provider's token lifetime.
-
-Upstream describes the
-[storage-helper/OAuth order](https://github.com/hickford/git-credential-oauth#configuration)
-and Git documents the
-[memory cache lifetime](https://git-scm.com/docs/git-credential-cache).
-
-## Everyday Use
-
-Use HTTPS remotes. The first authenticated fetch or push opens the provider's
-browser login; later operations reuse the wallet credential. Public reads may
-not require authentication at all.
-
-For an existing GitHub checkout that currently uses SSH:
+Authenticated fetch/push opens login on first use and then reuses storage.
+For an existing SSH remote:
 
 ```bash
 git remote set-url origin https://github.com/OWNER/REPO.git
 ```
 
-Remote URLs remain repository-local. Home Manager does not rewrite checkouts.
-For a custom GitLab/Gitea/Forgejo host, follow the helper's upstream host setup
-instructions when it cannot discover an OAuth application automatically.
+Remote URLs remain checkout-local. Custom GitLab/Gitea/Forgejo hosts may need
+the helper's upstream OAuth application setup.
+
+Git author identity stays in writable `~/.gitconfig`; managed policy is
+included from `~/.config/git/config`. Configure name/email per account.
 
 ## GitHub CLI
 
-`gh` remains available for API operations such as issues and pull requests. Its
-API login is separate from Git's OAuth helper. Home Manager configures HTTPS
-for new `gh` clones, while `gh` continues to own its writable settings and
-account state under `~/.config/gh`.
+`gh` has separate API authentication and writable state in `~/.config/gh/`:
 
 ```bash
 gh auth login --web --git-protocol https
 gh auth status
 ```
 
-Do not run `gh auth setup-git` or `git credential-oauth configure` as part of
-bootstrap: those commands write another helper policy into the local Git
-config. Home Manager already declares the helper chain.
+Home Manager sets HTTPS clone defaults. Avoid `gh auth setup-git` and
+`git credential-oauth configure`: they add a second local helper policy.
 
-## Migration and Diagnostics
+## Migration and diagnostics
 
-Activation removes the old bare `libsecret`/`oauth` helper entries and the
-previous `gh auth git-credential` entries for GitHub/Gist from the regular
-machine-local `~/.gitconfig`. Before changing that file it saves
-`~/.gitconfig.pre-nix-oauth.bak`, without overwriting an existing backup. Identity,
-includes, custom helpers, and wallet contents are retained. Custom local helper
-entries can still change the effective chain; review them if behavior differs.
-
-If `git-credential-oauth` was installed separately with `nix profile add`, remove
-that duplicate profile entry before the first switch (`nix profile remove
-git-credential-oauth`). Home Manager now supplies the executable; removing the
-standalone package does not remove credentials from the wallet.
-
-Inspect helper configuration without printing tokens:
+Activation removes known old bare `libsecret`/`oauth` helpers and former
+GitHub/Gist `gh auth git-credential` entries from regular `~/.gitconfig`,
+backing it up once as `~/.gitconfig.pre-nix-oauth.bak`. Identity, custom
+helpers, includes and wallet contents are preserved. Custom local helpers can
+still alter the effective chain.
 
 ```bash
 git config --show-origin --get-all credential.helper
 git config --show-origin --get-regexp '^credential\..*helper$'
 ```
 
-GitButler should reuse the configured system Git and credential helpers.
-Avoid verbose OAuth traces or printing `git credential fill` output when
-sharing diagnostics, since they can contain tokens.
+If a separately installed `nix profile` entry conflicts with the managed
+OAuth executable, remove that duplicate package before switching. Removing
+the package does not remove stored credentials.
 
-`tests/git-wallet-flatpak-test.py` exercises sandbox approval, a second Git
-process reading the saved credential, cross-boundary reuse, rejection, and
-expired-token refresh handoff. Run it with `CODESTUDIO_TEST_INSTANCE` set to
-the running Flatpak instance and `CODESTUDIO_TEST_ENV_PID` to the editor's host
-PID. It uses unique `.invalid` hosts and fake tokens, and removes its wallet
-entries afterward. A read-only host-to-sandbox test alone cannot detect the
-write-backend mismatch.
+The local wallet patch keeps reads, writes and erases on the same Secret
+Service. Without it, Flatpak libsecret can write to an app-private backend
+while later reads use the shared wallet, causing repeated login prompts.
+Private-backend tokens are not automatically imported; a new login writes
+to the shared wallet.
 
-Credentials, refresh tokens, wallet data, and `gh` account state remain local.
-Nix declares packages and policy, not login secrets. The existing agenix tools
-remain available for a future explicit recovery workflow.
+Code Studio and managed JetBrains IDEs use host Git/GitHub configuration and
+wallet access. Restart Code Studio after mount changes or an atomic host
+`.gitconfig` replacement. See [IDE integration](ide-integration.md).
+
+`tests/git-wallet-flatpak-test.py` verifies approval, a second process reading
+the credential, host/sandbox reuse, rejection and expired-token handoff. Set
+`CODESTUDIO_TEST_INSTANCE` to a running instance and
+`CODESTUDIO_TEST_ENV_PID` to its editor host PID. The test uses fake tokens
+and unique `.invalid` hosts, then removes its entries. Keep credential-fill
+output and verbose auth traces private because they can contain tokens.

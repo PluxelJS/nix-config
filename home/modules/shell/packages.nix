@@ -23,19 +23,15 @@ let
       exit 127
     '';
   };
-  nixup = pkgs.callPackage ../../../pkgs/nixup.nix { };
-in {
+in
+{
   home.packages =
     (with pkgs; [
-      bat
       eza
       fd
-      mise
-      nodejs
       pandoc
       ripgrep
       usage
-      yazi
       zsh-autopair
       zsh-completions
       pkgfileCompat

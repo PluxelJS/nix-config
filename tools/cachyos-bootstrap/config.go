@@ -1,15 +1,17 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/pelletier/go-toml/v2"
 )
 
 type config struct {
-	Profiles      map[string]profileConfig `toml:"profiles"`
+	Profiles      map[string]profileConfig `toml:"-"`
 	Packages      packageConfig            `toml:"packages"`
 	AURCommands   map[string][]string      `toml:"aurCommands"`
 	AURPackages   map[string][]string      `toml:"aurPackages"`
@@ -20,8 +22,8 @@ type config struct {
 }
 
 type profileConfig struct {
-	Flake    string   `toml:"flake"`
-	Features []string `toml:"features"`
+	Flake    string   `json:"flake"`
+	Features []string `json:"features"`
 }
 
 type packageConfig struct {
@@ -44,6 +46,14 @@ func loadConfig(path string) (config, error) {
 	}
 	if err := toml.Unmarshal(data, &cfg); err != nil {
 		return cfg, err
+	}
+	profilesPath := filepath.Join(filepath.Dir(path), "..", "profiles.json")
+	profiles, err := os.ReadFile(profilesPath)
+	if err != nil {
+		return cfg, fmt.Errorf("read shared profile definitions: %w", err)
+	}
+	if err := json.Unmarshal(profiles, &cfg.Profiles); err != nil {
+		return cfg, fmt.Errorf("decode shared profile definitions: %w", err)
 	}
 	return cfg, nil
 }

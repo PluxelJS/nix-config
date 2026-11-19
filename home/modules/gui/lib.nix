@@ -10,7 +10,7 @@
         local target=$1
         local resolved=
 
-        if [[ ! -e "$target" ]]; then
+        if [[ ! -L "$target" || ! -e "$target" ]]; then
           return
         fi
 
@@ -25,7 +25,7 @@
         local target=$1
         local resolved=
 
-        if [[ ! -e "$target" ]]; then
+        if [[ ! -L "$target" || ! -e "$target" ]]; then
           return
         fi
 

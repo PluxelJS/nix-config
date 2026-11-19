@@ -54,6 +54,8 @@ git -C "$work" config user.email test@example.invalid
 
 echo shell >"$home/.config/ahdg/profile"
 echo updated >"$seed/flake.lock"
+cp "$repo_root/profiles.json" "$seed/profiles.json"
+git -C "$seed" add profiles.json
 git -C "$seed" commit -am update >/dev/null
 git -C "$seed" push "$remote" main >/dev/null
 
@@ -80,6 +82,19 @@ fi
 printf '%s\n' "$*" >"$HOME/nix-args"
 EOF
 chmod +x "$fake_bin/nix"
+python3 - "$seed/profiles.json" <<'PY'
+import json, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+profiles = json.loads(path.read_text())
+profiles['shell']['flake'] = 'refreshed-shell'
+path.write_text(json.dumps(profiles) + '\n')
+PY
+git -C "$seed" commit -am 'rename shell output' >/dev/null
+git -C "$seed" push "$remote" main >/dev/null
+PATH="$fake_bin:$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" AHDG_NIX_REPO="$work" "$nixup" --home >/dev/null
+[[ "$(<"$home/nix-args")" == *"#refreshed-shell"* ]] || fail "--home resolved the profile before updating the checkout"
+rm -f "$home/nix-args"
 rm -f "$home/setup-args"
 if FAIL_SOURCE_UPDATE=1 PATH="$fake_bin:$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" AHDG_NIX_REPO="$work" "$nixup" --latest >/dev/null 2>&1; then
   fail "--latest ignored an asset update failure"
@@ -89,7 +104,7 @@ PATH="$fake_bin:$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" AHDG_NIX_REP
 [[ "$(<"$work/flake.lock")" == latest ]] || fail "--latest did not update flake inputs"
 [[ "$(<"$work/sources.json")" == 'updated assets' ]] || fail "--latest did not update desktop assets"
 [[ ! -e "$home/setup-args" ]] || fail "--latest unexpectedly ran setup"
-[[ "$(<"$home/nix-args")" == *"#current-shell"* ]] || fail "--latest did not switch the active profile"
+[[ "$(<"$home/nix-args")" == *"#refreshed-shell"* ]] || fail "--latest did not switch the active profile"
 
 echo dirty >>"$work/flake.lock"
 if HOME="$home" XDG_CONFIG_HOME="$home/.config" AHDG_NIX_REPO="$work" "$nixup" >"$test_root/dirty.out" 2>&1; then
@@ -105,9 +120,23 @@ git -C "$work" remote remove origin
 local_before="$(git -C "$work" status --porcelain)"
 lock_before="$(cat "$work/flake.lock")"
 PATH="$fake_bin:$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" AHDG_NIX_REPO="$work" "$nixup" --local >/dev/null
-[[ "$(<"$home/nix-args")" == *"switch --flake path:$work#current-shell"* ]] || fail "--local did not switch the workspace path and active profile"
+[[ "$(<"$home/nix-args")" == *"switch --flake path:$work#refreshed-shell"* ]] || fail "--local did not switch the workspace path and active profile"
 [[ "$(git -C "$work" status --porcelain)" == "$local_before" ]] || fail "--local changed the checkout"
 [[ "$(cat "$work/flake.lock")" == "$lock_before" ]] || fail "--local changed flake.lock"
 [[ ! -e "$home/setup-args" ]] || fail "--local unexpectedly ran setup"
+
+echo shell-minimal >"$home/.config/ahdg/profile"
+PATH="$fake_bin:$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" AHDG_NIX_REPO="$work" "$nixup" --local >/dev/null
+[[ "$(<"$home/nix-args")" == *"#refreshed-shell"* ]] || fail "--local did not preserve a legacy custom profile"
+
+echo desktop-custom >"$home/.config/ahdg/profile"
+echo container >"$home/.config/ahdg/base-profile"
+PATH="$fake_bin:$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" AHDG_NIX_REPO="$work" "$nixup" --local >/dev/null
+[[ "$(<"$home/nix-args")" == *"#current-container"* ]] || fail "--local did not prefer the base-profile marker"
+
+worktree="$test_root/worktree"
+git -C "$work" worktree add -b worktree-test "$worktree" >/dev/null
+PATH="$fake_bin:$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" AHDG_NIX_REPO="$worktree" "$nixup" --local >/dev/null
+[[ "$(<"$home/nix-args")" == *"switch --flake path:$worktree#current-container"* ]] || fail "--local rejected a Git worktree"
 
 echo "nixup integration tests passed"

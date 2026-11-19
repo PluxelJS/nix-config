@@ -2,25 +2,23 @@
 let
   types = lib.types;
   cfg = config.ahdg;
-  featureNames = [
-    "fastfetch"
-    "ghostty"
-    "desktopXdg"
-    "fonts"
-    "gui"
-    "localsend"
-    "devRuntime"
-    "portal"
-    "flatpak"
-    "graphics"
-    "themeRuntime"
-  ];
-
-  profileFeaturePresets = {
-    desktop = featureNames;
-    shell = [ "fonts" ];
-    container = [ ];
+  profiles = builtins.fromJSON (builtins.readFile ../../profiles.json);
+  profileFeaturePresets = lib.mapAttrs (_: preset: preset.features) profiles;
+  featureDescriptions = {
+    fastfetch = "fastfetch and its asset bundle";
+    ghostty = "Ghostty terminal integration";
+    desktopXdg = "desktop MIME defaults, user dirs, and terminal registration";
+    fonts = "font packages and fontconfig policy";
+    gui = "desktop themes, applications, and the KDE user runtime";
+    localsend = "LocalSend and its CachyOS host integration";
+    devRuntime = "rootless Podman development services";
+    portal = "xdg-desktop-portal integration";
+    flatpak = "global Flatpak host integration";
+    graphics = "nixGL-based graphics wrappers";
+    themeRuntime = "mutable theme runtime files such as DMS-managed Ghostty colors";
   };
+  # Keep marker ordering stable; operators and tests can compare the presets.
+  featureNames = profiles.desktop.features;
 
   featureOptionType = types.enum featureNames;
   presetFeatures = profileFeaturePresets.${cfg.profile};
@@ -44,11 +42,7 @@ in
 {
   options.ahdg = {
     profile = lib.mkOption {
-      type = types.enum [
-        "desktop"
-        "shell"
-        "container"
-      ];
+      type = types.enum (builtins.attrNames profiles);
       default = "desktop";
       description = ''
         High-level deployment profile. `desktop` enables the full local GUI
@@ -83,19 +77,7 @@ in
       description = "Resolved deployment label after applying feature overrides.";
     };
 
-    features = {
-      fastfetch = lib.mkEnableOption "fastfetch and its asset bundle";
-      ghostty = lib.mkEnableOption "Ghostty terminal integration";
-      desktopXdg = lib.mkEnableOption "desktop MIME defaults, user dirs, and terminal registration";
-      fonts = lib.mkEnableOption "font packages and fontconfig policy";
-      gui = lib.mkEnableOption "desktop theme stack such as GTK, Plasma, and icon assets";
-      localsend = lib.mkEnableOption "LocalSend and its CachyOS host integration";
-      devRuntime = lib.mkEnableOption "rootless Podman development services";
-      portal = lib.mkEnableOption "xdg-desktop-portal integration";
-      flatpak = lib.mkEnableOption "global Flatpak host integration";
-      graphics = lib.mkEnableOption "nixGL-based graphics wrappers";
-      themeRuntime = lib.mkEnableOption "mutable theme runtime files such as DMS-managed Ghostty colors";
-    };
+    features = lib.mapAttrs (_: lib.mkEnableOption) featureDescriptions;
   };
 
   config = {
@@ -147,7 +129,6 @@ in
     xdg.configFile."ahdg/profile".text = "${deploymentName}\n";
     xdg.configFile."ahdg/base-profile".text = "${cfg.profile}\n";
     xdg.configFile."ahdg/enabled-features".text =
-      lib.concatStringsSep "\n" enabledFeatures
-      + lib.optionalString (enabledFeatures != [ ]) "\n";
+      lib.concatStringsSep "\n" enabledFeatures + lib.optionalString (enabledFeatures != [ ]) "\n";
   };
 }

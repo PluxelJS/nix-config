@@ -9,17 +9,16 @@
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
 
-    shellAliases =
-      {
-        ".." = "cd ..";
-        "..." = "cd ../..";
-        fix = "f";
-        gst = "git status -sb";
-        gl = "git log --oneline --decorate --graph -20";
-      }
-      // lib.optionalAttrs config.ahdg.features.fastfetch {
-        ff = "fastfetch";
-      };
+    shellAliases = {
+      ".." = "cd ..";
+      "..." = "cd ../..";
+      fix = "f";
+      gst = "git status -sb";
+      gl = "git log --oneline --decorate --graph -20";
+    }
+    // lib.optionalAttrs config.ahdg.features.fastfetch {
+      ff = "fastfetch";
+    };
 
     history = {
       path = "${config.xdg.stateHome}/zsh/history";

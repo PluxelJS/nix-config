@@ -1,9 +1,13 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  ghEditor = "kate -b";
+  ghEditor = config.home.sessionVariables.EDITOR;
   ghConfigText = ''
-    git_protocol: ssh
-    editor: ${ghEditor}
+    git_protocol: https
     prompt: enabled
   '';
 in
@@ -25,21 +29,10 @@ in
       chmod 600 "$gh_config" 2>/dev/null || true
     fi
 
-    if [[ -f "$gh_config" ]]; then
-      if grep -q '^editor:' "$gh_config"; then
-        sed -i ${lib.escapeShellArg "s|^editor:.*|editor: ${ghEditor}|"} "$gh_config"
-      else
-        printf '\neditor: %s\n' ${lib.escapeShellArg ghEditor} >> "$gh_config"
-      fi
-    fi
+    # gh owns its API login; Git HTTPS authentication uses git-credential-oauth.
+    # Set both the default and GitHub's per-host preference for new gh clones.
+    GH_CONFIG_DIR="$gh_config_dir" ${pkgs.gh}/bin/gh config set editor ${lib.escapeShellArg ghEditor}
+    GH_CONFIG_DIR="$gh_config_dir" ${pkgs.gh}/bin/gh config set git_protocol https
+    GH_CONFIG_DIR="$gh_config_dir" ${pkgs.gh}/bin/gh config set git_protocol https --host github.com
   '';
-
-  programs.git.settings.credential = {
-    "https://github.com" = {
-      helper = "!gh auth git-credential";
-    };
-    "https://gist.github.com" = {
-      helper = "!gh auth git-credential";
-    };
-  };
 }

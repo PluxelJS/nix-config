@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.services.devRuntime;
   initialize = pkgs.writeShellScript "dev-runtime-initialize" ''
@@ -34,7 +39,10 @@ in
     systemd.user.services.dev-runtime.Service = {
       # Upstream defines a scalar ExecStartPre, which cannot merge with a list.
       # Preserve its configurable initialization after the network gate.
-      ExecStartPre = lib.mkForce [ "${waitForNetwork}" "${initialize}" ];
+      ExecStartPre = lib.mkForce [
+        "${waitForNetwork}"
+        "${initialize}"
+      ];
       TimeoutStartSec = 120;
       # A boot without connectivity must recover when the network comes up.
       Restart = "on-failure";

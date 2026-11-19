@@ -1,141 +1,72 @@
 # Code Studio Flatpak
 
-This directory contains the local Flatpak package for `io.github.trumank.CodeStudio`.
-It is installed by the CachyOS bootstrap desktop profile after Flathub apps.
+Local package for `io.github.trumank.CodeStudio`, selected by the desktop
+Flatpak list. It repackages upstream VS Code, builds Zsh and uses the
+Freedesktop SDK runtime. Archive URLs/hashes and the SDK branch are recorded
+in [`io.github.trumank.CodeStudio.yml`](io.github.trumank.CodeStudio.yml).
 
-## Design
+## Install or rebuild
 
-- Pin upstream VS Code to a known-good build.
-- Keep all editor, shell, Codex, extension, and tool state under the app-private
-  Flatpak home: `~/.var/app/io.github.trumank.CodeStudio/home`.
-- Expose only `~/code` as a writable host filesystem mount, plus the XDG
-  download directory for explicit imports, exports, and downloaded artifacts.
-- Expose the rootless Podman user socket and provide a sandbox-local `docker`
-  compatibility command for Dev Containers; the container engine remains on
-  the host.
-- Bridge `gio trash` to the host GIO implementation, because the Flatpak Trash
-  portal rejects files from the host-backed project mount. This retains normal
-  FreeDesktop Trash recovery metadata rather than deleting the file outright.
-- Bridge `wine` to the host Wine installation; its default prefix remains
-  private at `~/.var/app/io.github.trumank.CodeStudio/home/.wine`.
-- Those two commands deliberately invoke trusted host processes; they are not
-  a general host filesystem mount for the rest of the sandbox.
-- Use Wayland only; X11 and fallback X11 are intentionally not granted.
-- Keep theme/font/input integration in the Home Manager-owned Flatpak global
-  override and fake-home desktop bridge.
-- Seed editor defaults only when the corresponding user files do not exist.
-- Keep startup free of settings migrations and user-state repair; Code Studio
-  owns its settings, workspace recovery data, locks, and extension caches.
-- Preserve the Home Manager-provided tool `PATH`, then prepend app-private
-  package manager and mise paths used by the integrated terminal.
-- Seed a silent `~/.zshenv` in the private home so extension login-shell probes
-  that pass only `HOME` can still find mise shims and the managed `.zshrc`.
-  Existing custom `.zshenv` files are preserved; tool versions remain owned by
-  mise and the project rather than editor settings.
-
-The launcher creates:
-
-```text
-~/.var/app/io.github.trumank.CodeStudio/home/code -> ~/code
-~/.var/app/io.github.trumank.CodeStudio/home/下载 -> ~/下载
-```
-
-The host path `/home/$USER/code` is the canonical project path. The launcher
-normalizes project arguments that arrive through the private-home `~/code`
-link before handing them to VS Code, so coding agents and workspace history do
-not accumulate both spellings for the same checkout. Existing recent-workspace
-entries are not rewritten; reopen an affected project once through
-`/home/$USER/code` to replace its old entry.
-
-Home Manager creates `~/code` before applying the Flatpak override, so fresh
-machines get the same private-home layout.
-
-Home Manager also links the host-owned fontconfig, fonts, GTK/KDE settings,
-icons, themes, sounds, and Fcitx resources into their normal locations below
-the private home. Their targets are exposed by the global Flatpak override as
-read-only paths. Development-tool state remains private; the bridge contains
-only the shared desktop integration allowlist.
-
-## Version Pin
-
-Code Studio deliberately pins VS Code `1.116.0`
-(`560a9dba96f961efea7b1612916f89e5d5d4d679`) with the Freedesktop `24.08`
-SDK as a tested rendering compatibility baseline. Newer tested VS Code
-`1.124.x` / Electron 42 builds rendered editor text visibly blurrier on this
-Wayland setup, including with equivalent fontconfig visibility and settings.
-
-This compatibility baseline is exempt from routine dependency refreshes. Only
-change it after explicitly comparing font clarity and terminal integration on
-the target Wayland desktop.
-
-When bumping the editor, update `io.github.trumank.CodeStudio.yml`, keep the
-sha256 pinned, and compare font clarity against the host editor before shipping.
-
-## Install
-
-Normally use the main bootstrap flow:
-
-```bash
-bootstrap/cachyos.sh --apply
-```
-
-Manual rebuild/install from the repo root:
+The first `setup --flatpaks` installs the package if it is missing. Rebuild
+after changing the manifest, launcher or bundled configuration:
 
 ```bash
 bash bootstrap/codestudio/install-code-studio.sh "$PWD"
 ```
 
-Prerequisites are declared in `bootstrap/cachyos.toml`:
+Run from the repository root with `flatpak`, `flatpak-builder` and
+`desktop-file-utils` installed. The installer obtains the manifest's SDK
+branch from the manifest and reuses an installed user or system SDK. Missing
+dependencies come from Flathub. It downloads the locked archives, then installs
+or updates the local app. It preserves the app's private data when changing package
+origin. Close/reopen editor windows to use the new package.
 
-- `flatpak`
-- `flatpak-builder`
-- `desktop-file-utils`
-- `org.freedesktop.Sdk//24.08` from Flathub
+| Artifact | Location |
+| --- | --- |
+| Build/cache | `$XDG_CACHE_HOME/ahdg-code-studio-flatpak-{build,state}`; default `~/.cache` |
+| Local repository | `$XDG_DATA_HOME/ahdg/flatpak-repos/code-studio`; default `~/.local/share` |
+| User remote | `ahdg-code-studio`, local unsigned single-app repository, not enumerated in searches |
+| Editor home | `~/.var/app/io.github.trumank.CodeStudio/home` |
+| Editor user data | Private home `.local/share/code-studio/code-user-data` |
+| Extensions | Private home `.vscode/extensions` |
 
-The VS Code tarball is downloaded by `flatpak-builder` from the pinned URL in
-the manifest; it is intentionally not committed to git.
+## Package changes
 
-The local Flatpak repository is kept at:
+Refresh VS Code/Zsh archive URLs and SHA-256 values together. Keep the SDK
+branch current and verify the resulting editor on the target desktop:
+font clarity, Fcitx input, terminal startup, shared tool lookup and Dev
+Containers. Build success alone does not check those interactive behaviors.
 
-```text
-~/.local/share/ahdg/flatpak-repos/code-studio
-```
+The package is Wayland-only and sets Electron's Wayland hint locally. Editor
+preferences are seeded only when missing. Home Manager supplies shared tools,
+Git/wallet access, desktop resources and the Podman/GIO/Wine bridges; see
+[IDE integration](../../docs/ide-integration.md).
 
-The installer registers it as the user remote `ahdg-code-studio` with
-`no-enumerate` and `no-gpg-verify`. `no-enumerate` is intentional for this
-single-app local repo; it keeps the package out of Flatpak search/discovery.
+The launcher normalizes private-home `~/code` arguments to the host project
+path. It preserves mise's host paths while changing `HOME`/XDG for private
+editor state. Existing custom `.zshenv` files remain user-owned; managed shell
+startup files keep login-shell probes usable.
 
 ## Diagnostics
 
-Inspect the effective launcher environment:
-
 ```bash
-flatpak run --command=code-studio io.github.trumank.CodeStudio --print-code-studio-env
-```
+# Launcher paths and command lookup
+flatpak run --command=code-studio \
+  io.github.trumank.CodeStudio --print-code-studio-env
 
-Open a shell inside the private home:
-
-```bash
+# Shell using the app's private home
 flatpak run --command=code-studio-shell io.github.trumank.CodeStudio
-```
 
-Check the host-backed container client:
+# Effective Git sources without credential values
+flatpak run --command=code-studio-shell \
+  io.github.trumank.CodeStudio -lc \
+  'git config --global --includes --show-origin --name-only --list'
 
-```bash
+# Rootless Podman connection used by the docker bridge
 flatpak run --command=code-studio-shell \
   io.github.trumank.CodeStudio -lc 'docker version'
 ```
 
-If a language server reports `node: not found` while the terminal works, check
-its extension output log. Some extensions, including Oxc, rebuild and cache an
-environment using a login shell with only `HOME`. The private `~/.zshenv`
-restores tool discovery for that case. After repairing an existing environment,
-reload the affected window when its agent tasks are finished so the extension
-can discard its cached environment.
-
-For memory investigations, include extension children (language servers, agent
-backends, tests and builds), not just the editor main process. Use PSS when
-summing Linux processes to avoid counting shared pages repeatedly. Extensions
-share a host process, so its memory cannot be attributed to individual
-extensions using process totals or extension activation times alone. Check the
-kernel OOM log for the actual killed process before changing editor settings.
+For `node: not found` in an extension while the terminal works, inspect that
+extension's logs and its login-shell probe. Restart after a launcher or mount
+change. Environment ownership is documented in [ENVIRONMENT.md](ENVIRONMENT.md).

@@ -7,12 +7,23 @@ let
   profileZsh = "${profileBinDir}/zsh";
   flatpakCodexHome = "${homeDir}/.local/share/codex";
   shellQuote = lib.escapeShellArg;
+  miseEnv = lib.getAttrs [
+    "MISE_CONFIG_DIR"
+    "MISE_DATA_DIR"
+    "MISE_CACHE_DIR"
+    "MISE_STATE_DIR"
+  ] config.home.sessionVariables;
+  gitEnv = {
+    GIT_CONFIG_GLOBAL = "${homeDir}/.gitconfig";
+    GH_CONFIG_DIR = "${xdgConfigHome}/gh";
+  };
 
   codeStudioAppId = "io.github.trumank.CodeStudio";
   codeStudioHomeDir = "${homeDir}/.var/app/${codeStudioAppId}/home";
 
   desktopResources = import ../flatpak-desktop-resources.nix;
-  desktopBridgeEntries = fakeHomeDir:
+  desktopBridgeEntries =
+    fakeHomeDir:
     (map (path: {
       source = "${homeDir}/${path}";
       target = "${fakeHomeDir}/${path}";
@@ -60,7 +71,7 @@ let
 
   sharedReadOnlyFilesystems = [
     "${homeDir}/.config/atuin:ro"
-    "${homeDir}/.config/git:ro"
+    "${xdgConfigHome}/git:ro"
     "${homeDir}/.config/starship:ro"
     "${homeDir}/.config/zsh:ro"
     "${homeDir}/.gitconfig:ro"
@@ -69,9 +80,11 @@ let
   ];
 
   sharedWritableFilesystems = [
+    # Mount directories: mise self-update and config writes use atomic rename.
+    "${homeDir}/.local/bin:create"
     "${homeDir}/.claude:create"
     "${homeDir}/.codex:create"
-    "${homeDir}/.config/gh:create"
+    "${xdgConfigHome}/gh:create"
     "${homeDir}/.config/opencode:create"
     "${homeDir}/.continue:create"
     "${homeDir}/.gemini:create"
@@ -79,20 +92,20 @@ let
     "${homeDir}/.opencode:create"
     "${homeDir}/code:create"
     "xdg-data/Trash:create"
-  ];
+  ]
+  ++ map (path: "${path}:create") (builtins.attrValues miseEnv);
 
-  sharedFilesystems = sharedReadOnlyFilesystems ++ sharedWritableFilesystems ++ hostToolHomeFilesystems;
+  sharedFilesystems =
+    sharedReadOnlyFilesystems ++ sharedWritableFilesystems ++ hostToolHomeFilesystems;
 
-  renderFlatpakArgs = args:
-    lib.concatStringsSep " \\\n      " (map shellQuote args);
+  renderFlatpakArgs = args: lib.concatStringsSep " \\\n      " (map shellQuote args);
 
-  renderShellArrayItems = args:
-    lib.concatStringsSep "\n" (map (arg: "      ${shellQuote arg}") args);
+  renderShellArrayItems = args: lib.concatStringsSep "\n" (map (arg: "      ${shellQuote arg}") args);
 
-  mkEnvArgs = env:
-    lib.mapAttrsToList (name: value: "--env=${name}=${value}") env;
+  mkEnvArgs = env: lib.mapAttrsToList (name: value: "--env=${name}=${value}") env;
 
-  assertNoHostToolPersists = persists:
+  assertNoHostToolPersists =
+    persists:
     let
       overlaps = lib.intersectLists hostToolHomeDirs persists;
     in
@@ -105,8 +118,10 @@ rec {
     codeStudioAppId
     codeStudioHomeDir
     flatpakCodexHome
+    gitEnv
     hostToolHomeDirs
     homeDir
+    miseEnv
     profileBinDir
     profileZsh
     renderFlatpakArgs
@@ -114,6 +129,11 @@ rec {
     sharedFilesystems
     shellQuote
     ;
+
+  misePathEntries = [
+    "${homeDir}/.local/bin"
+    "${miseEnv.MISE_DATA_DIR}/shims"
+  ];
 
   jetbrainsFilesDir = ../../../files/jetbrains;
   inputhelp = ../../../files/jetbrains/inputhelp.zip;
@@ -140,48 +160,85 @@ rec {
     "org.kde.secretservicecompat"
   ];
 
-  mkFakeHomeDesktopBridge = fakeHomeDir:
+  toolEnv =
+    miseEnv
+    // gitEnv
+    // {
+      CARGO_HOME = "${homeDir}/.cargo";
+      RUSTUP_HOME = "${homeDir}/.rustup";
+      CODEX_HOME = flatpakCodexHome;
+    };
+
+  toolPathEntries = lib.unique (misePathEntries ++ hostToolHomePathEntries);
+  basePathEntries = [
+    profileBinDir
+    "/app/bin"
+    "/usr/bin"
+  ];
+
+  mkFakeHomeDesktopBridge = fakeHomeDir: mkFakeHomeBridge (desktopBridgeEntries fakeHomeDir);
+
+  # Mounting config is insufficient after the launcher changes HOME/XDG.
+  # Keep default lookup paths working even when extensions drop the env.
+  mkFakeHomeGitBridge =
+    fakeHomeDir:
+    mkFakeHomeBridge [
+      {
+        source = gitEnv.GIT_CONFIG_GLOBAL;
+        target = "${fakeHomeDir}/.gitconfig";
+      }
+      {
+        source = "${xdgConfigHome}/git";
+        target = "${fakeHomeDir}/.config/git";
+      }
+      {
+        source = gitEnv.GH_CONFIG_DIR;
+        target = "${fakeHomeDir}/.config/gh";
+      }
+    ];
+
+  mkFakeHomeBridge =
+    entries:
     let
-      entries = desktopBridgeEntries fakeHomeDir;
       sources = map (entry: entry.source) entries;
       targets = map (entry: entry.target) entries;
     in
     ''
-      desktop_bridge_sources=(
-${renderShellArrayItems sources}
-      )
-      desktop_bridge_targets=(
-${renderShellArrayItems targets}
-      )
+            home_bridge_sources=(
+      ${renderShellArrayItems sources}
+            )
+            home_bridge_targets=(
+      ${renderShellArrayItems targets}
+            )
 
-      link_desktop_resource() {
-        local source_path="$1"
-        local target_path="$2"
-        local backup_path="$target_path.app-private.bak"
+            link_home_resource() {
+              local source_path="$1"
+              local target_path="$2"
+              local backup_path="$target_path.app-private.bak"
 
-        mkdir -p "$(dirname "$target_path")"
+              mkdir -p "$(dirname "$target_path")"
 
-        if [[ -L "$target_path" ]]; then
-          if [[ "$(readlink "$target_path")" == "$source_path" ]]; then
-            return 0
-          fi
-          rm -f "$target_path"
-        elif [[ -e "$target_path" ]]; then
-          if [[ -e "$backup_path" ]] || [[ -L "$backup_path" ]]; then
-            echo "cannot bridge $target_path: both the private path and $backup_path exist" >&2
-            return 1
-          fi
-          mv "$target_path" "$backup_path"
-        fi
+              if [[ -L "$target_path" ]]; then
+                if [[ "$(readlink "$target_path")" == "$source_path" ]]; then
+                  return 0
+                fi
+                rm -f "$target_path"
+              elif [[ -e "$target_path" ]]; then
+                if [[ -e "$backup_path" ]] || [[ -L "$backup_path" ]]; then
+                  echo "cannot bridge $target_path: both the private path and $backup_path exist" >&2
+                  return 1
+                fi
+                mv "$target_path" "$backup_path"
+              fi
 
-        ln -sT "$source_path" "$target_path"
-      }
+              ln -sT "$source_path" "$target_path"
+            }
 
-      for index in "''${!desktop_bridge_sources[@]}"; do
-        link_desktop_resource \
-          "''${desktop_bridge_sources[$index]}" \
-          "''${desktop_bridge_targets[$index]}"
-      done
+            for index in "''${!home_bridge_sources[@]}"; do
+              link_home_resource \
+                "''${home_bridge_sources[$index]}" \
+                "''${home_bridge_targets[$index]}"
+            done
     '';
 
   mkOverrideArgs =
@@ -204,11 +261,10 @@ ${renderShellArrayItems targets}
     ++ (map (value: "--persist=${value}") (assertNoHostToolPersists persists))
     ++ mkEnvArgs env;
 
-  mkOverrideCommand = appId: args:
-    ''
-      flatpak override --user --reset ${shellQuote appId}
-      flatpak override --user \
-        ${renderFlatpakArgs args} \
-        ${shellQuote appId}
-    '';
+  mkOverrideCommand = appId: args: ''
+    flatpak override --user --reset ${shellQuote appId}
+    flatpak override --user \
+      ${renderFlatpakArgs args} \
+      ${shellQuote appId}
+  '';
 }

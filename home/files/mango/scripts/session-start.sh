@@ -19,7 +19,7 @@ fi
 unset GTK_IM_MODULE
 # DBus brokers can forward activation-environment updates to systemd even
 # without --systemd. Clear DBus first, then remove the forwarded empty value.
-GTK_IM_MODULE= dbus-update-activation-environment GTK_IM_MODULE
+GTK_IM_MODULE='' dbus-update-activation-environment GTK_IM_MODULE
 systemctl --user unset-environment GTK_IM_MODULE
 dbus-update-activation-environment --systemd \
   PATH XDG_DATA_DIRS XDG_CONFIG_DIRS DISPLAY XAUTHORITY MANGO_INSTANCE_SIGNATURE \

@@ -115,7 +115,11 @@ lib.mkIf config.ahdg.features.gui {
       mango_outdated=1
     fi
     mango_legacy_backup=""
-    for path in ${lib.escapeShellArgs (map (lib.replaceStrings [ ".toml" ] [ ".conf" ]) (lib.remove "bindings.toml" staticFiles))}; do
+    for path in ${
+      lib.escapeShellArgs (
+        map (lib.replaceStrings [ ".toml" ] [ ".conf" ]) (lib.remove "bindings.toml" staticFiles)
+      )
+    }; do
       # Keep an existing transition entrypoint across repeated switches.
       if [[ "$path" == config.conf && "$mango_outdated" == 1 && -L "${mangoTarget}/$path" && \
             "$(readlink "${mangoTarget}/$path")" == /proc/"$mango_pid"/root/* ]]; then

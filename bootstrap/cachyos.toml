@@ -1,25 +1,4 @@
-[profiles.desktop]
-flake = "current"
-features = [
-  "fastfetch",
-  "ghostty",
-  "desktopXdg",
-  "fonts",
-  "gui",
-  "localsend",
-  "portal",
-  "flatpak",
-  "graphics",
-  "themeRuntime",
-]
-
-[profiles.shell]
-flake = "current-shell"
-features = ["fonts"]
-
-[profiles.container]
-flake = "current-container"
-features = []
+# Profile names, flake outputs, and feature defaults live in ../profiles.json.
 
 [packages]
 base = ["zsh", "pkgfile"]

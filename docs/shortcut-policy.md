@@ -1,73 +1,50 @@
-# Shortcut Policy
+# Shortcut policy
 
-This file is the source of truth for cross-app shortcut decisions.
+[Shell shortcuts](shell-shortcuts.md) is the operator cheatsheet. This file
+records cross-application choices. Bindings come from the Zsh snippets,
+Ghostty config, Dolphin seed and Mango config under `home/files/`.
 
-## Principles
+## Editing and tabs
 
-- Keep shell editing keys stable unless the benefit is clearly larger than the ecosystem cost.
-- Let GUI apps keep standard tab semantics where they do not interfere with shell input.
-- When terminal and shell conflict, prefer preserving the shell.
-- Use one primary shortcut per action and keep alternates only when they are already a broad convention.
+| Action | Shell/Ghostty | Dolphin |
+| --- | --- | --- |
+| Delete previous word | `Ctrl+W` | — |
+| New tab | `Ctrl+T` in Ghostty | `Ctrl+T` |
+| Close tab | `Ctrl+Shift+W` | `Ctrl+W` |
+| Previous/next tab | `Ctrl+PgUp` / `Ctrl+PgDn` | Same |
+| Alternate tab navigation | `Ctrl+Shift+Tab` / `Ctrl+Tab` | Same |
+| Reopen closed tab | — | `Ctrl+Shift+T` |
 
-## Shell
+Ghostty leaves `Ctrl+W` available to shell editing. Zsh retains `Ctrl+E` for
+end-of-line and `Ctrl+T` for transpose when the terminal passes it through.
+Keep standard shell editing stable and use one primary shortcut per action.
 
-- `F1`: show the shell help / shortcut cheatsheet.
-- `keys`: show the same shell shortcut help from a normal command prompt.
-- `Up` / `Ctrl+P`: use one shared history policy. Default to Atuin on the
-  first press, but allow a configurable delay threshold in zsh when direct
-  step-back through the last commands is more useful.
-- `Alt+E`: open the env picker first; press `Tab` there to jump into `yazi`
-  path selection, and replace the current env/path fragment when one exists.
-- `Alt+S`: explicit `sudo` toggle for the current command line.
-- `Alt+A`: open `opencode` TUI in the current workspace.
-- `Ctrl+W`: delete the previous word. Do not repurpose this.
-- `Ctrl+E`: end of line.
-- `Ctrl+T`: transpose characters.
+## Shell helpers
 
-## Command Helpers
+`F1` and `keys` show help. `Up` and `Ctrl+P` step through local history;
+`Ctrl+R` searches Atuin and `Alt+R` searches by the current prefix.
+`Alt+E` opens environment/path
+insertion, `Alt+S` toggles sudo and `Alt+A` opens OpenCode. OpenCode owns its
+own TUI bindings; scripted prompts use explicit `opencode run ...` commands.
 
-- `o`: open the current directory or explicit paths via `xdg-open`.
-- `z`: jump to a known directory by frecency.
-- `ffcd`: discover a directory by fuzzy search when `z` is not enough.
-- `f` / `fix`: rerun the previous command using `pay-respects` suggestions.
-  On Arch, missing-command package lookup should use `pacman` / `pkgfile`, not
-  declarative Nix package changes.
-- `oc`: launch `opencode`.
-- `ffe`: fuzzy open a file in `$EDITOR`.
-- `ffec`: fuzzy content-first open in `$EDITOR`.
-- `gst` / `gl`: terse Git status and short graph log.
+Keep `F1`/`keys` output in sync whenever bindings change. `f`/`fix` repairs
+the previous command and uses Arch package lookup for missing host commands.
 
-## AI
+## Mango desktop shortcuts
 
-- Shell only keeps one AI shortcut: `Alt+A` for `opencode`.
-- Interactive AI keybinds belong to `opencode` TUI, not to zsh widgets.
-- One-shot scripted prompts stay as explicit commands such as `opencode run ...`.
+| Action | Binding |
+| --- | --- |
+| Terminal / files / browser | `Super+T` / `Super+E` / `Super+B` |
+| CopyQ window | `Ctrl+\``; `Esc` dismisses it |
+| SongRec, initially not recording | `Super+Shift+M` |
+| Mister Download Manager | `Super+D` |
+| Region to clipboard | `Ctrl+F1` |
+| Annotate region / screen | `Shift+F1` / `Shift+F3` |
+| DMS launcher / compositor overview | `Super+Tab` / `Super+Space` |
+| DMS control center / notifications | `Super+P` / `Super+N` |
+| Lock / suspend | `Super+L` / `Super+Shift+L` |
+| Show desktop keybinds | `Super+Shift+/` |
+| Reload Mango configuration | `Super+Shift+R` |
 
-## Ghostty
-
-- `Ctrl+T`: new tab.
-- `Ctrl+Shift+W`: close tab.
-- `Ctrl+PgUp` / `Ctrl+PgDn`: previous / next tab.
-- `Ctrl+Shift+Tab` / `Ctrl+Tab`: alternate previous / next tab.
-- `Ctrl+W` stays unbound at the terminal layer so the shell keeps backward-kill-word.
-
-## Dolphin
-
-- `Ctrl+T`: new tab.
-- `Ctrl+W`: close tab.
-- `Ctrl+Shift+T`: reopen closed tab.
-- `Ctrl+PgUp` / `Ctrl+PgDn`: previous / next tab.
-- `Ctrl+Shift+Tab` / `Ctrl+Tab`: alternate previous / next tab.
-
-## MangoWC
-
-- `Ctrl+\``: show the CopyQ main window; dismiss it with `Esc`.
-- `Super+Shift+M`: launch `SongRec` in `gui-norecording` mode first.
-- `Super+D`: open Mister Download Manager through its native single-instance IPC.
-- `Super+Shift+R`: reload the MangoWC config.
-
-## Intentional Mismatch
-
-`Ghostty` does not use `Ctrl+W` for close-tab. That mismatch is intentional:
-it protects shell editing and avoids breaking remote shells, TUIs, and readline
-muscle memory.
+The complete window, tag and layout bindings remain in
+[`mango/bindings.toml`](../home/files/mango/bindings.toml).

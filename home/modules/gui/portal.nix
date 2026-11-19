@@ -8,6 +8,34 @@ let
   autoSwitchEnabled = config.ahdg.theme.autoSwitch.enable;
   themeEnvironmentFile = "${config.xdg.configHome}/ahdg/theme/session.env";
   kde = config.ahdg.kde.runtime;
+  mkDbusService =
+    {
+      description,
+      busName,
+      command,
+      graphical ? true,
+      unit ? { },
+      service ? { },
+      install ? { },
+    }:
+    {
+      Unit = {
+        Description = description;
+      }
+      // lib.optionalAttrs graphical {
+        PartOf = [ "graphical-session.target" ];
+        After = [ "graphical-session.target" ];
+      }
+      // unit;
+      Service = {
+        Type = "dbus";
+        BusName = busName;
+        ExecStart = command;
+        Restart = "on-failure";
+      }
+      // service;
+    }
+    // lib.optionalAttrs (install != { }) { Install = install; };
 in
 lib.mkIf config.ahdg.features.portal {
   xdg.configFile."xdg-desktop-portal/portals.conf".force = true;
@@ -93,111 +121,71 @@ lib.mkIf config.ahdg.features.portal {
   };
 
   systemd.user.services = {
-    kwalletd6 = {
-      Unit = {
-        Description = "KDE Wallet Daemon";
-        PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" ];
-      };
-      Service = {
-        Type = "dbus";
-        ExecStart = lib.getExe' kde.kwallet "kwalletd6";
-        BusName = "org.kde.kwalletd6";
-        Slice = "session.slice";
-        Restart = "on-failure";
-      };
-      Install.WantedBy = [ "graphical-session.target" ];
+    kwalletd6 = mkDbusService {
+      description = "KDE Wallet Daemon";
+      busName = "org.kde.kwalletd6";
+      command = lib.getExe' kde.kwallet "kwalletd6";
+      service.Slice = "session.slice";
+      install.WantedBy = [ "graphical-session.target" ];
     };
 
-    xdg-desktop-portal = {
-      Unit = {
-        Description = "Portal service (Nix runtime)";
-        PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" ];
-      };
-      Service = {
-        Type = "dbus";
-        ExecStart = "${kde.portal}/libexec/xdg-desktop-portal";
-        BusName = "org.freedesktop.portal.Desktop";
+    xdg-desktop-portal = mkDbusService {
+      description = "Portal service (Nix runtime)";
+      busName = "org.freedesktop.portal.Desktop";
+      command = "${kde.portal}/libexec/xdg-desktop-portal";
+      service = {
         Slice = "session.slice";
-        Restart = "on-failure";
         RestartSec = 1;
       };
     };
 
-    xdg-document-portal = {
-      Unit.Description = "Document portal service (Nix runtime)";
-      Service = {
-        Type = "dbus";
-        ExecStart = "${kde.portal}/libexec/xdg-document-portal";
-        BusName = "org.freedesktop.portal.Documents";
-        Slice = "session.slice";
-        Restart = "on-failure";
-      };
+    xdg-document-portal = mkDbusService {
+      description = "Document portal service (Nix runtime)";
+      busName = "org.freedesktop.portal.Documents";
+      command = "${kde.portal}/libexec/xdg-document-portal";
+      graphical = false;
+      service.Slice = "session.slice";
     };
 
-    xdg-permission-store = {
-      Unit.Description = "Portal permission store (Nix runtime)";
-      Service = {
-        Type = "dbus";
-        ExecStart = "${kde.portal}/libexec/xdg-permission-store";
-        BusName = "org.freedesktop.impl.portal.PermissionStore";
-        Slice = "session.slice";
-        Restart = "on-failure";
-      };
+    xdg-permission-store = mkDbusService {
+      description = "Portal permission store (Nix runtime)";
+      busName = "org.freedesktop.impl.portal.PermissionStore";
+      command = "${kde.portal}/libexec/xdg-permission-store";
+      graphical = false;
+      service.Slice = "session.slice";
     };
 
-    plasma-xdg-desktop-portal-kde = {
-      Unit = {
-        Description = "Xdg Desktop Portal For KDE";
-        PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" ];
-      };
-      Service = {
-        Type = "dbus";
-        ExecStart = lib.getExe kde.portalKdeLauncher;
-        BusName = "org.freedesktop.impl.portal.desktop.kde";
+    plasma-xdg-desktop-portal-kde = mkDbusService {
+      description = "Xdg Desktop Portal For KDE";
+      busName = "org.freedesktop.impl.portal.desktop.kde";
+      command = lib.getExe kde.portalKdeLauncher;
+      service = {
         Slice = "session.slice";
         EnvironmentFile = themeEnvironmentFile;
         Environment = [
           "XDG_MENU_PREFIX=plasma-"
           "XDG_CONFIG_DIRS=${kde.plasmaWorkspace}/etc/xdg:/etc/xdg"
         ];
-        Restart = "on-failure";
         RestartSec = 1;
       };
     };
 
-    xdg-desktop-portal-gtk = {
-      Unit = {
-        Description = "GTK portal backend (Nix runtime)";
-        PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" ];
-      };
-      Service = {
-        Type = "dbus";
-        BusName = "org.freedesktop.impl.portal.desktop.gtk";
-        ExecStart = "${kde.portalGtk}/libexec/xdg-desktop-portal-gtk";
+    xdg-desktop-portal-gtk = mkDbusService {
+      description = "GTK portal backend (Nix runtime)";
+      busName = "org.freedesktop.impl.portal.desktop.gtk";
+      command = "${kde.portalGtk}/libexec/xdg-desktop-portal-gtk";
+      service = {
         EnvironmentFile = themeEnvironmentFile;
-        Restart = "on-failure";
         RestartSec = 1;
       };
     };
 
-    xdg-desktop-portal-wlr = {
-      Unit = {
-        Description = "Portal service (wlroots implementation)";
-        PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" ];
-        ConditionEnvironment = [ "WAYLAND_DISPLAY" ];
-      };
-      Service = {
-        Type = "dbus";
-        BusName = "org.freedesktop.impl.portal.desktop.wlr";
-        ExecStart = "${kde.portalWlr}/libexec/xdg-desktop-portal-wlr";
-        EnvironmentFile = themeEnvironmentFile;
-        Restart = "on-failure";
-      };
+    xdg-desktop-portal-wlr = mkDbusService {
+      description = "Portal service (wlroots implementation)";
+      busName = "org.freedesktop.impl.portal.desktop.wlr";
+      command = "${kde.portalWlr}/libexec/xdg-desktop-portal-wlr";
+      unit.ConditionEnvironment = [ "WAYLAND_DISPLAY" ];
+      service.EnvironmentFile = themeEnvironmentFile;
     };
   };
 

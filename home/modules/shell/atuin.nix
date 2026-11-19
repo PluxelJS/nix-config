@@ -7,7 +7,10 @@
     daemon.enable = true;
     # Keep Ctrl-R on Atuin, but let zsh own the Up key policy so we can make
     # it consistent with Ctrl-P and tune delayed popup behavior ourselves.
-    flags = [ "--disable-ai" "--disable-up-arrow" ];
+    flags = [
+      "--disable-ai"
+      "--disable-up-arrow"
+    ];
 
     settings = {
       auto_sync = false;

@@ -1,4 +1,9 @@
-{ config, lib, nixgl, ... }:
+{
+  config,
+  lib,
+  nixgl,
+  ...
+}:
 lib.mkIf config.ahdg.features.graphics {
   targets.genericLinux = {
     enable = true;

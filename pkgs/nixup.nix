@@ -20,7 +20,7 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "nixup";
-  version = "0-unstable-2026-09-02";
+  version = "0-unstable-2026-11-16";
 
   src = lib.fileset.toSource {
     root = ../.;

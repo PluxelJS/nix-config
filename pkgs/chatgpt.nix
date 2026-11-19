@@ -35,6 +35,7 @@
   qt5,
   qt6,
   stdenv,
+  tpm2-tss,
   udev,
   vulkan-loader,
   wayland,
@@ -74,6 +75,8 @@ stdenvNoCC.mkDerivation {
     nss
     pango
     stdenv.cc.cc
+    # The bundled device-key addon links against the TPM2 ESAPI and transports.
+    tpm2-tss
     udev
     vulkan-loader
     wayland
@@ -116,7 +119,17 @@ stdenvNoCC.mkDerivation {
     # Electron can load either Qt shim; each needs the matching platform
     # plugins as well as the libraries found by autoPatchelf.
     makeWrapper "$out/usr/lib/chatgpt/ChatGPT" "$out/bin/chatgpt" \
-      --set QT_PLUGIN_PATH "${lib.makeSearchPath "lib/qt-6/plugins" [ qt6.qtbase qt6.qtwayland ]}:${lib.makeSearchPath "lib/qt-5/plugins" [ qt5.qtbase qt5.qtwayland ]}" \
+      --set QT_PLUGIN_PATH "${
+        lib.makeSearchPath "lib/qt-6/plugins" [
+          qt6.qtbase
+          qt6.qtwayland
+        ]
+      }:${
+        lib.makeSearchPath "lib/qt-5/plugins" [
+          qt5.qtbase
+          qt5.qtwayland
+        ]
+      }" \
       --set QT_QPA_PLATFORM_PLUGIN_PATH "${qt6.qtbase}/lib/qt-6/plugins/platforms"
 
     # Home Manager and XDG launchers discover desktop entries and icons under

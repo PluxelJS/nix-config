@@ -1,4 +1,0 @@
-{ ... }:
-{
-  ahdg.profile = "container";
-}

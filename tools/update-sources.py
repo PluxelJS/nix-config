@@ -18,8 +18,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-FAKE_HASH = 'sha256-' + base64.b64encode(bytes(32)).decode()
-
 
 @contextmanager
 def checkout_lock(root):
@@ -94,7 +92,8 @@ def refresh(source):
             name = policy['asset'].format(tag=tag, version=new['version'])
             matches = [asset for asset in release['assets'] if asset['name'] == name]
             if len(matches) != 1:
-                raise ValueError(f"Expected one {name} asset in {source['repo']} {tag}")
+                available = ', '.join(asset['name'] for asset in release['assets'])
+                raise ValueError(f"Expected one {name} asset in {source['repo']} {tag}; available: {available}")
             asset = matches[0]
             new.update(name=name, assetId=asset['id'],
                        url=f"https://api.github.com/repos/{source['owner']}/{source['repo']}/releases/assets/{asset['id']}?download=1")
@@ -133,23 +132,6 @@ def copy_checkout(root, stage):
             destination = stage / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination, follow_symlinks=False)
-
-
-def update_vendor_hash(stage, sources):
-    sources['dms']['vendorHash'] = FAKE_HASH
-    (stage / 'sources.json').write_bytes(encode(sources))
-    target = f'path:{stage}#dms.goModules'
-    result = subprocess.run(['nix', 'build', '--impure', '--no-link', target],
-                            capture_output=True, text=True)
-    # Accept only the deliberate fixed-output mismatch, never an unrelated failure.
-    match = re.search(r'hash mismatch in fixed-output derivation[^\n]*-go-modules[^\n]*:\s*'
-                      r'specified:\s*' + re.escape(FAKE_HASH) + r'\s*got:\s*(sha256-[A-Za-z0-9+/=]+)',
-                      result.stderr)
-    if result.returncode == 0 or not match:
-        raise RuntimeError('Could not compute DMS vendorHash:\n' + result.stderr)
-    sources['dms']['vendorHash'] = match[1]
-    (stage / 'sources.json').write_bytes(encode(sources))
-    run(['nix', 'build', '--impure', '--no-link', target])
 
 
 def publish(root, originals, updates):
@@ -198,19 +180,15 @@ def main():
         (stage / 'sources.json').write_bytes(encode(sources))
         if args.flake:
             run(['nix', 'flake', 'update'], cwd=stage)
-        old = json.loads(originals['sources.json'])['dms']
-        if args.flake or sources['dms']['hash'] != old['hash']:
-            print('Computing and verifying DMS Go dependency hash...', flush=True)
-            update_vendor_hash(stage, sources)
-        # Evaluate the full desktop configuration before touching the real locks.
-        run(['nix', 'eval', '--impure', '--raw',
-             f'path:{stage}#homeConfigurations.current.activationPackage.drvPath'], stdout=subprocess.DEVNULL)
+        # Check every shared profile and package without importing the invoking
+        # account's local module. Downloads and builds remain separate steps.
+        run(['nix', 'flake', 'check', '--no-build', f'path:{stage}'])
         updates = {'sources.json': encode(sources)}
         if args.flake:
             updates['flake.lock'] = (stage / 'flake.lock').read_bytes()
         publish(root, originals, updates)
     print('Locks updated. Review sources.json' + (' and flake.lock' if args.flake else '') +
-          '; Code Studio compatibility pins are unchanged.')
+          '. Update host packages, Flatpaks, mise tools, and Code Studio separately.')
 
 
 if __name__ == '__main__':

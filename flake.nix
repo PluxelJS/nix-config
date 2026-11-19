@@ -10,7 +10,6 @@
     agenix = {
       url = "github:ryantm/agenix";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
     };
     dev-runtime = {
       url = "github:PluxelJS/dev-runtime";
@@ -33,45 +32,15 @@
     }:
     let
       system = "x86_64-linux";
+      lib = nixpkgs.lib;
+      profiles = builtins.fromJSON (builtins.readFile ./profiles.json);
       pkgs = import nixpkgs {
         inherit system;
         config.allowUnfree = true;
         overlays = [
-          (final: prev: {
-            desktopSources = final.callPackage ./pkgs/sources.nix { };
+          (import ./pkgs)
+          (final: _: {
             dev-runtime = dev-runtime.packages.${system}.dev-runtime;
-            mark-shot = final.callPackage ./pkgs/mark-shot.nix { };
-            chatgpt = final.callPackage ./pkgs/chatgpt.nix { };
-            meatshell = final.callPackage ./pkgs/meatshell.nix { };
-            misterdownloadmanager = final.callPackage ./pkgs/misterdownloadmanager.nix { };
-            zed-editor-bin = final.callPackage ./pkgs/zed-editor.nix { };
-            dms = final.callPackage ./pkgs/dms.nix { };
-            copyq = prev.copyq.overrideAttrs (old: {
-              # CopyQ 15 fixed a leak in the long-running Wayland clipboard
-              # monitor/provider processes. Keep the Nix-managed desktop on
-              # the current release until the pinned nixpkgs catches up.
-              inherit (final.desktopSources.copyq) version src;
-              buildInputs = old.buildInputs ++ [
-                # CopyQ is a Qt application, so let it use the same KDE
-                # platform theme and widget styles as the rest of the desktop.
-                final.darkly
-                final.kdePackages.breeze
-                final.kdePackages.plasma-integration
-                final.kdePackages.qca
-                final.kdePackages.qtkeychain
-              ];
-              cmakeFlags = old.cmakeFlags ++ [
-                "-DMINIAUDIO_INCLUDE_DIR=${final.miniaudio.dev}/include/miniaudio"
-              ];
-              patches = [ ];
-            });
-            songrec = prev.songrec.override {
-              # SongRec opens ALSA through libasound at runtime. The plain
-              # alsa-lib package in nixpkgs does not include the Pulse/PipeWire
-              # compatibility plugins, which causes "snd_pcm_open" failures on
-              # this desktop. Reuse the official merged package instead.
-              alsa-lib = final.alsa-lib-with-plugins;
-            };
           })
         ];
       };
@@ -85,15 +54,14 @@
         home-manager.lib.homeManagerConfiguration {
           inherit pkgs;
           extraSpecialArgs = {
-            inherit agenix;
-            inherit nixgl;
+            inherit agenix nixgl;
           };
           modules = [
             agenix.homeManagerModules.default
             dev-runtime.homeManagerModules.default
             ./home/default.nix
-            ./home/profiles/${profile}.nix
             {
+              ahdg.profile = profile;
               home = {
                 inherit username homeDirectory;
               };
@@ -116,7 +84,7 @@
           inherit profile;
           username = requiredEnv "USER";
           homeDirectory = requiredEnv "HOME";
-          extraModules = nixpkgs.lib.optional (builtins.pathExists localModule) localModule;
+          extraModules = lib.optional (builtins.pathExists localModule) localModule;
         };
     in
     {
@@ -124,23 +92,47 @@
       # instead of fetching an unrelated latest release during first setup.
       packages.${system} = {
         home-manager = home-manager.packages.${system}.home-manager;
-        chatgpt = pkgs.chatgpt;
+        inherit (pkgs)
+          chatgpt
+          mark-shot
+          meatshell
+          misterdownloadmanager
+          dev-runtime
+          nixup
+          ;
         zed-editor = pkgs.zed-editor-bin;
-        misterdownloadmanager = pkgs.misterdownloadmanager;
-        dev-runtime = pkgs.dev-runtime;
-        # Expose the dependency derivation for the source updater's vendor hash.
-        dms = pkgs.dms;
-        nixup = pkgs.callPackage ./pkgs/nixup.nix { };
       };
+
+      lib.mkHomeConfiguration = mkHome;
+      formatter.${system} = pkgs.nixfmt-tree;
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [
+          pkgs.nixfmt
+          pkgs.shellcheck
+          pkgs.git
+          pkgs.gh
+          pkgs.go
+          (pkgs.python3.withPackages (ps: [ ps.tomlkit ]))
+        ];
+      };
+
+      # Fixed accounts exercise shared profiles without importing machine-local
+      # overrides or requiring --impure in CI.
+      checks.${system} = lib.mapAttrs' (
+        profile: _:
+        lib.nameValuePair "home-${profile}"
+          (mkHome {
+            inherit profile;
+            username = "check";
+            homeDirectory = "/home/check";
+          }).activationPackage
+      ) profiles;
 
       homeModules.default = ./home/default.nix;
       homeModules.n2n = ./home/modules/n2n.nix;
 
-      homeConfigurations = {
-        # Resolve the invoking account with `--impure`.
-        current = mkCurrentHome "desktop";
-        current-shell = mkCurrentHome "shell";
-        current-container = mkCurrentHome "container";
-      };
+      homeConfigurations = lib.mapAttrs' (
+        profile: preset: lib.nameValuePair preset.flake (mkCurrentHome profile)
+      ) profiles;
     };
 }

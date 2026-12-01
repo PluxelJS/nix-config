@@ -7,6 +7,17 @@ final: prev: {
   zed-editor-bin = final.callPackage ./zed-editor.nix { };
   nixup = final.callPackage ./nixup.nix { };
 
+  # Backport https://github.com/NixOS/nixpkgs/commit/c6879ce30aa66c4f6da85119e585f7c9988f3741
+  # until our pinned nixpkgs includes the release.
+  zmx =
+    if final.lib.versionOlder prev.zmx.version "1.0.2" then
+      prev.zmx.overrideAttrs (old: {
+        version = "1.0.2";
+        src = old.src.override { hash = "sha256-YMA9t2XhAC8Cror5czFXp88pWl4YJrDgt2DDLwloV6E="; };
+      })
+    else
+      prev.zmx;
+
   # 0.15.9 fixes extractor crashes with libarchive >= 3.8.10. Keep the
   # upstream test suite enabled until nixos-unstable includes the release.
   # https://github.com/mhx/dwarfs/releases/tag/v0.15.9

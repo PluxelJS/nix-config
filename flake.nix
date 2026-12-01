@@ -99,6 +99,7 @@
           misterdownloadmanager
           dev-runtime
           nixup
+          zmx
           ;
         zed-editor = pkgs.zed-editor-bin;
       };

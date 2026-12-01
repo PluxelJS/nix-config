@@ -51,3 +51,27 @@ by the chosen path.
 | `dev-runtime` | Local service management; see [operations](operations.md#development-services) |
 
 Editor defaults are Kate on desktop and Micro in shell/container profiles.
+
+## Persistent terminal sessions
+
+In your project directory, open a named session before starting a build or
+editor. At a Zsh prompt, press `F1` and search for `zmx` to recall the basics.
+
+| Command or key | Action |
+| --- | --- |
+| `zmx a dev` | Create a shell named `dev`, or reattach to it with its previous output |
+| `Ctrl+\` | Detach this terminal and let the session keep running. Closing the tab also detaches |
+| `zmx ls` | List active sessions for your account on this machine |
+| `exit` | End the session when entered at its shell prompt |
+
+To run a check in the background from the repository root, give it a separate
+session name. You can inspect its output or wait for it from another terminal.
+
+```sh
+zmx run checks -d nix flake check --no-build
+zmx history checks | tail -n 40
+zmx wait checks
+```
+
+For SSH work, create the session on the remote host and use the same name
+after reconnecting. [Upstream usage guide](https://zmx.sh/getting-started)

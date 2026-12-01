@@ -76,6 +76,7 @@ Opencode Ctrl+X 为 leader；/help 或 Ctrl+X H 查看内置帮助
 keys     打开快捷键帮助
 o        打开当前目录或指定路径
 z        按使用频率跳转目录
+zmx a dev  创建或接回 dev 会话，Ctrl+\\ 分离，zmx ls 列出会话
 f / fix  修正上一条命令
 oc       启动 opencode
 ffcd     模糊切目录
@@ -125,6 +126,7 @@ AI\t\e[35mOpencode\e[0m\tCtrl+X leader；/help 或 Ctrl+X H 查看帮助
 命令补充\t\e[35mkeys\e[0m\t打开快捷键帮助
 命令补充\t\e[35mo\e[0m\t打开当前目录或指定路径
 命令补充\t\e[35mz\e[0m\t按使用频率跳转目录
+命令补充\t\e[35mzmx a dev\e[0m\t创建或接回会话，Ctrl+\\ 分离，zmx ls 列出会话
 命令补充\t\e[35mf / fix\e[0m\t修正上一条命令
 命令补充\t\e[35moc\e[0m\t启动 opencode
 命令补充\t\e[35mffcd\e[0m\t模糊切目录

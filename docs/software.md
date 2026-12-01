@@ -32,6 +32,7 @@ These tools are available in all three profiles unless a row says otherwise.
 | Zsh; autosuggestions, syntax highlighting, autopair, completions, fzf-tab, you-should-use | Interactive shell and completion | Nix; host Zsh remains the login shell | `home/modules/shell/zsh/`, `home/files/zsh/`; history in `~/.local/state/zsh/` |
 | Starship | Prompt | Nix | `home/files/starship/starship.toml` |
 | Atuin | Searchable local shell history | Nix | `home/modules/shell/atuin.nix`; local Atuin database, sync disabled |
+| zmx | Keep terminal sessions running after disconnecting | Nix | [Attach and resume a session](shell-shortcuts.md#persistent-terminal-sessions) |
 | fzf, fd, ripgrep | Fuzzy selection and file/content search | Nix | `home/modules/shell/fzf.nix`, zsh snippets |
 | eza, bat, file, pandoc | Listings, text preview, file inspection, document conversion | Nix; `file` is desktop-only | `home/modules/shell/packages.nix`, `home/modules/git.nix`, GUI assets |
 | Yazi | Terminal file manager and path picker (`yy`) | Nix; flavor is Asset `yazi-flavors` | `home/modules/shell/yazi.nix` |

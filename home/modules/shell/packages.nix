@@ -32,6 +32,7 @@ in
       pandoc
       ripgrep
       usage
+      zmx
       zsh-autopair
       zsh-completions
       pkgfileCompat

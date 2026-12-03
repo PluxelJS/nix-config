@@ -1,0 +1,54 @@
+min_usage_version "4.0"
+name "ahdg"
+bin "ahdg"
+about "Interactive workstation maintenance shell and commands"
+usage "ahdg [COMMAND]"
+
+flag "--usage" help="Output this usage.kdl spec" effect=read
+flag "-h --help" help="Show help"
+
+cmd "help" help="Show help for a command" effect=read {
+    arg "[command]" help="Command to describe" {
+        choices "disk" "large" "clean" "status" "logs" "verify" "nixup" "help"
+    }
+}
+cmd "nixup" help="Run the configuration updater" {
+    mount run="nixup --usage"
+}
+cmd "verify" help="Check the active deployment" effect=read {
+    arg "[profile]" help="Deployment profile to check"
+    flag "-v --verbose" help="Print each successful check"
+    flag "-h --help" help="Show verification options"
+}
+cmd "status" help="Show failed units or inspect one service" effect=read {
+    arg "[unit]" help="Systemd unit to inspect"
+    flag "--system" help="Use system units (default user)"
+    flag "-h --help" help="Show status options"
+}
+cmd "logs" help="Read recent journal entries from this boot" effect=read {
+    arg "[unit]" help="Systemd unit to inspect"
+    flag "--system" help="Use the system journal (default user)"
+    flag "--lines <COUNT>" default="50" help="Lines to show"
+    flag "-h --help" help="Show log options"
+}
+cmd "disk" help="Show filesystem usage and rank directory entries" effect=read {
+    arg "[path]" help="Directory to inspect (default home)"
+    complete path type=dir
+    flag "--quick" help="Show capacity and free space only"
+    flag "--limit <COUNT>" help="Maximum rows" default="20"
+    flag "-h --help" help="Show disk options"
+}
+cmd "large" help="Rank regular files by allocated space" effect=read {
+    arg "[path]" help="Directory to search (default home)"
+    complete path type=dir
+    flag "--limit <COUNT>" help="Maximum rows" default="20"
+    flag "--min-mib <MIB>" help="Minimum allocated size in MiB" default="100"
+    flag "-h --help" help="Show large-file options"
+}
+cmd "clean" help="Preview or apply cleanup" {
+    arg "[scope]" default="cache" help="Cache or package store to clean" {
+        choices "cache" "nix" "pacman"
+    }
+    flag "--apply" help="Perform the selected cleanup" effect=destructive
+    flag "-h --help" help="Show cleanup options"
+}

@@ -5,6 +5,7 @@ final: prev: {
   meatshell = final.callPackage ./meatshell.nix { };
   misterdownloadmanager = final.callPackage ./misterdownloadmanager.nix { };
   zed-editor-bin = final.callPackage ./zed-editor.nix { };
+  ahdg = final.callPackage ./ahdg.nix { };
   nixup = final.callPackage ./nixup.nix { };
 
   # Backport https://github.com/NixOS/nixpkgs/commit/c6879ce30aa66c4f6da85119e585f7c9988f3741

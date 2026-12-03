@@ -4,6 +4,51 @@ Commands assume the checkout is `~/.config/nix`. Installation and host repair
 are covered by [bootstrap](cachyos-bootstrap.md); the
 [software inventory](software.md) identifies each application's owner.
 
+## Maintenance shell
+
+Run `ahdg` for the interactive prompt. Use `help` to list commands, `help large`
+for options, and `exit` or Ctrl+D to leave. The same commands work directly from
+Zsh and Bash. Tab completes commands and options at the prompt. To try the
+workspace version before switching Home Manager, run
+`nix run path:.#ahdg` in the checkout.
+
+```bash
+ahdg disk --quick            # check free space without scanning files
+ahdg disk                    # also measure home entries and system stores
+ahdg disk ~/code --limit 10  # rank immediate entries, including hidden ones
+ahdg disk ~/.var/app/io.github.trumank.CodeStudio/tmp
+ahdg large ~/code --min-mib 256 --limit 10
+ahdg clean                   # size each recognized user cache
+ahdg clean --apply           # empty those cache directories
+ahdg clean nix               # preview Nix garbage collection
+ahdg clean pacman            # preview old pacman package archives
+ahdg status                  # list failed user units
+ahdg logs dms --lines 20     # latest DMS messages from this boot
+ahdg verify --verbose
+ahdg nixup --check
+```
+
+`disk` and `large` scan one filesystem per directory. If part of the tree is
+unreadable, they show the available results and return a nonzero status.
+`large` shows allocated space and file length separately and lists a hard-linked
+file once. Btrfs
+compression, shared extents and snapshots affect how directory sizes compare
+with filesystem usage and how much space a deletion frees.
+
+`clean` defaults to `cache`. The preview lists nonempty directories largest first.
+It measures known browser, thumbnail, compiler and download caches under the
+user cache directory, the npm content cache, and
+known Code Studio build caches including `tmp/node-compile-cache`. Finish builds
+and close the affected browsers before applying. Use `disk` and `large` to
+inspect project trees, IDE history and other Code Studio temporary files.
+
+`clean nix --apply` collects unreachable store paths and keeps all profile
+generations. `clean pacman --apply` uses `paccache` from the desktop host's
+`pacman-contrib` package with sudo and keeps the latest three cached versions
+of each package. Each invocation applies
+only the selected scope. `ahdg verify` uses the checkout's `setup --verify`,
+and `ahdg nixup` forwards arguments to the regular updater.
+
 ## Updates
 
 | Command | Effect |

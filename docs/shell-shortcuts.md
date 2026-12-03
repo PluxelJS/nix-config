@@ -47,6 +47,7 @@ by the chosen path.
 | `gst` | Short Git status |
 | `gl` | Last 20 commits as a decorated graph |
 | `ff` | Fastfetch, when enabled |
+| `ahdg` | Open the [maintenance shell](operations.md#maintenance-shell) or run a subcommand directly |
 | `nixup` | Published config update; see [update modes](operations.md#updates) |
 | `dev-runtime` | Local service management; see [operations](operations.md#development-services) |
 

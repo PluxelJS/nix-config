@@ -74,6 +74,7 @@ Opencode Ctrl+X 为 leader；/help 或 Ctrl+X H 查看内置帮助
 
   \e[1;35m► 命令补充\e[0m
 keys     打开快捷键帮助
+ahdg     桌面运维入口，disk --quick 查剩余空间，clean 预览缓存
 o        打开当前目录或指定路径
 z        按使用频率跳转目录
 zmx a dev  创建或接回 dev 会话，Ctrl+\\ 分离，zmx ls 列出会话
@@ -124,6 +125,7 @@ sudo\t\e[35mEsc Esc\e[0m\t兼容旧入口
 AI\t\e[35mShell\e[0m\tAlt+A 进入 opencode TUI
 AI\t\e[35mOpencode\e[0m\tCtrl+X leader；/help 或 Ctrl+X H 查看帮助
 命令补充\t\e[35mkeys\e[0m\t打开快捷键帮助
+命令补充\t\e[35mahdg\e[0m\t查磁盘、清缓存、看服务和日志、更新配置
 命令补充\t\e[35mo\e[0m\t打开当前目录或指定路径
 命令补充\t\e[35mz\e[0m\t按使用频率跳转目录
 命令补充\t\e[35mzmx a dev\e[0m\t创建或接回会话，Ctrl+\\ 分离，zmx ls 列出会话

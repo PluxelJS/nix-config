@@ -27,6 +27,7 @@ in
 {
   home.packages =
     (with pkgs; [
+      ahdg
       eza
       fd
       pandoc

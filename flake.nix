@@ -93,6 +93,7 @@
       packages.${system} = {
         home-manager = home-manager.packages.${system}.home-manager;
         inherit (pkgs)
+          ahdg
           chatgpt
           mark-shot
           meatshell

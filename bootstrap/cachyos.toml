@@ -33,6 +33,7 @@ desktop = [
   "mangohud",
   "openrazer-daemon",
   "openrazer-driver-dkms",
+  "pacman-contrib",
   "podman",
   "podman-desktop",
   "protontricks",

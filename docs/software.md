@@ -43,7 +43,7 @@ These tools are available in all three profiles unless a row says otherwise.
 | GitHub CLI (`gh`) | Issues, pull requests and GitHub API | Nix | `home/modules/gh.nix`; writable `~/.config/gh/` |
 | Micro | Default editor for shell/container profiles | Nix | `home/modules/xdg.nix`; user preferences remain local |
 | agenix | Age secret tooling | Nix | No shared secrets declared; keys remain local |
-| `usage`, `nixup`, Home Manager | CLI help/completion and environment maintenance | Nix | `home/files/bin/nixup`, `pkgs/nixup.nix`; [operations](operations.md) |
+| `ahdg`, `nixup`, `usage`, Home Manager | Workstation maintenance shell, updates and shell completions | Nix | [Maintenance commands](operations.md#maintenance-shell) |
 | Mise | Shared development-tool manager | Mise standalone binary | `tools/mise-bootstrap.py`; writable `~/.config/mise/config.toml` |
 | Node, pnpm | JavaScript runtime and package manager | Mise | Initial requests in `home/files/mise/config.toml`; projects use `mise.toml` |
 | OpenCode | Coding TUI (`oc`, `Alt+A`) | Mise | `home/files/opencode/tui.json`; local provider/model config in `~/.config/opencode/` |

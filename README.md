@@ -40,17 +40,22 @@ See [bootstrap options](docs/cachyos-bootstrap.md) and the
 
 ## Maintain
 
+Run `ahdg` for the interactive maintenance shell, or use it directly from your terminal.
+
 ```bash
-nixup                       # fetch published config and apply committed locks
-nixup --check               # preview published changes
-nixup --home                # update config and switch Home Manager only
-nixup --latest              # refresh Nix inputs/assets, then switch
-nixup --local               # apply this workspace, including untracked files
+ahdg disk --quick            # check free space
+ahdg disk ~/code             # largest entries in a directory
+ahdg large ~/code            # largest files by space allocated on disk
+ahdg clean                   # preview common desktop and development caches
+ahdg verify                  # verify the active desktop deployment
+ahdg nixup --check           # preview published config changes
+ahdg nixup                   # fetch published config and apply committed locks
 ```
 
-Updating modes require a clean, non-diverged checkout. `--local` accepts local
-edits. Nix, host packages, Flatpaks and mise have separate update commands;
-see [operations](docs/operations.md#updates).
+`ahdg nixup` forwards all arguments to the standalone `nixup`. Use `--home` for a
+Home Manager update, `--latest` to refresh inputs and assets, or `--local` to
+apply workspace edits. See the [maintenance shell](docs/operations.md#maintenance-shell)
+and [update modes](docs/operations.md#updates) for details.
 
 ## Profiles and local settings
 

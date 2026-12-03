@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""Inspect disk usage, clean caches and manage the desktop."""
+
+import argparse
+from contextlib import contextmanager
+import errno
+import heapq
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+
+
+STUDIO = ".var/app/io.github.trumank.CodeStudio"
+MIB = 1024 ** 2
+
+
+def xdg(name, fallback):
+    value = Path(os.environ.get(name, ""))
+    return value if value.is_absolute() else Path.home() / fallback
+
+
+def display(path):
+    # Keep one terminal row per filename, including names containing tabs or ESC.
+    return repr(os.fsdecode(path))[1:-1]
+
+
+def size(value):
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if value < 1024 or unit == "TiB":
+            return f"{value:g} B" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+
+
+def directory(value):
+    path = Path(value).expanduser().resolve(strict=True)
+    if not path.is_dir():
+        raise NotADirectoryError(f"expected a directory: {display(path)}")
+    return path
+
+
+def du_rows(stream):
+    tail = b""
+    while chunk := stream.read(65536):
+        records = (tail + chunk).split(b"\0")
+        tail = records.pop()
+        for record in records:
+            amount, name = record.split(b"\t", 1)
+            yield int(amount), os.fsdecode(name)
+
+
+@contextmanager
+def scan_usage(paths, *options):
+    command = ["du", "-x", "-B1", "-0", *options, "--", *paths]
+    # An unreadable subtree can produce many diagnostics while stdout is being consumed.
+    with tempfile.TemporaryFile() as errors:
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors) as process:
+            try:
+                yield du_rows(process.stdout), process
+            except BaseException:
+                process.terminate()
+                raise
+        errors.seek(0)
+        if first := errors.readline():
+            print(display(first.rstrip(b"\n")), file=sys.stderr)
+            if more := sum(1 for _ in errors):
+                print(f"ahdg: {more} additional du messages", file=sys.stderr)
+        if process.returncode:
+            print("ahdg: scan incomplete; showing accessible entries", file=sys.stderr)
+
+
+def disk(args):
+    root = directory(args.path or Path.home())
+    filesystems = [root]
+    if not args.path and root.stat().st_dev != os.stat("/").st_dev:
+        filesystems.insert(0, "/")
+    subprocess.run(["df", "-h", "--output=source,size,used,avail,pcent,target", "--", *filesystems],
+                   check=True)
+    if args.quick:
+        return 0
+    print(f"\nLargest entries in {display(root)} (allocated space)", flush=True)
+    with scan_usage([root], "--all", "--max-depth=1") as (rows, scan):
+        for amount, path in heapq.nlargest(args.limit, (row for row in rows if row[1] != str(root))):
+            print(f"{size(amount):>12}  {display(path)}")
+    status = scan.returncode
+    if not args.path:
+        paths = [Path(p) for p in ("/nix/store", "/var/lib/flatpak",
+                                   "/var/cache/pacman/pkg", "/var/log", "/var/tmp")]
+        print("\nSystem stores and logs", flush=True)
+        paths = [path for path in paths if path.is_dir()]
+        if paths:
+            with scan_usage(paths, "--summarize") as (rows, scan):
+                for amount, path in sorted(rows, reverse=True):
+                    print(f"{size(amount):>12}  {display(path)}")
+            status = status or scan.returncode
+    return status
+
+
+def large(args):
+    root = directory(args.path)
+    device = root.stat().st_dev
+    minimum = args.min_mib * MIB
+    largest = []
+    retained_inodes = set()
+    errors = 0
+    print(f"{'ON DISK':>12}  {'FILE LENGTH':>12}  PATH", flush=True)
+    # du filters by allocated blocks during traversal. Only candidates need a second stat.
+    with scan_usage([root], "--all", "--count-links", f"--threshold={minimum}") as (rows, scan):
+        for used, path in rows:
+            if len(largest) == args.limit and used < largest[0][0]:
+                continue
+            try:
+                info = os.stat(path, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            except OSError as error:
+                if errors == 0:
+                    print(f"ahdg: {error}", file=sys.stderr)
+                errors += 1
+                continue
+            if not stat.S_ISREG(info.st_mode) or info.st_dev != device or info.st_ino in retained_inodes:
+                continue
+            used = info.st_blocks * 512
+            if used < minimum:
+                continue
+            heapq.heappush(largest, (used, info.st_size, path, info.st_ino))
+            retained_inodes.add(info.st_ino)
+            if len(largest) > args.limit:
+                retained_inodes.remove(heapq.heappop(largest)[3])
+
+    for used, length, path, _ in sorted(largest, reverse=True):
+        print(f"{size(used):>12}  {size(length):>12}  {display(path)}")
+    if not largest:
+        print(f"No regular files found at or above {args.min_mib} MiB on disk.")
+    if errors:
+        print(f"ahdg: {errors} scan errors; results are partial", file=sys.stderr)
+    return scan.returncode or int(bool(errors))
+
+
+def cache_paths():
+    host = xdg("XDG_CACHE_HOME", ".cache")
+    studio = Path.home() / STUDIO
+    paths = {Path.home() / ".npm/_cacache", studio / "tmp/node-compile-cache"}
+    for base in (host, studio / "cache"):
+        for name in ("thumbnails", "go-build", "pip/http", "pip/http-v2", "pip/wheels",
+                     "electron", "electron-builder", "mesa_shader_cache", "mesa_shader_cache_db",
+                     "node/compile-cache", "cargo-target/debug", "cargo-target/release"):
+            paths.add(base / name)
+    for pattern in ("chromium/*/Cache", "chromium/*/Code Cache", "mozilla/firefox/*/cache2",
+                    "zen/*/cache2"):
+        paths.update(host.glob(pattern))
+    return sorted(paths)
+
+
+def directories_containing_mounts():
+    # find -xdev alone can cross bind mounts on the same filesystem.
+    points = set()
+    with open("/proc/self/mountinfo", "rb") as mounts:
+        for line in mounts:
+            path = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), line.split()[4])
+            point = Path(os.fsdecode(path))
+            points.add(point)
+            points.update(point.parents)
+    return points
+
+
+def clean_caches(apply):
+    mounted = directories_containing_mounts()
+    rows = []
+    cleared = 0
+    failed = False
+    if not apply:
+        print("User cache preview (largest first)", flush=True)
+    for path in cache_paths():
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except OSError as error:
+            if error.errno not in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP):
+                print(f"ahdg: {error}", file=sys.stderr)
+                failed = True
+            continue
+        try:
+            # Pin the directory across measurement and deletion, even if an app renames it.
+            cwd = f"/proc/self/fd/{fd}"
+            if Path(os.readlink(cwd)) != path or path in mounted:
+                print(f"Skipping linked or mounted cache: {display(path)}", file=sys.stderr)
+                continue
+            with os.scandir(fd) as entries:
+                if next(entries, None) is None:
+                    continue
+            if apply:
+                print(f"Clearing {display(path)}", flush=True)
+                subprocess.run(["find", ".", "-xdev", "-ignore_readdir_race", "-mindepth", "1",
+                                "-delete"], cwd=cwd, pass_fds=(fd,), check=True)
+                cleared += 1
+            else:
+                usage = subprocess.check_output(["du", "-sx", "-B1", "."], cwd=cwd, pass_fds=(fd,))
+                rows.append((int(usage.split(b"\t", 1)[0]), path))
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"ahdg: {display(path)}: {error}", file=sys.stderr)
+            failed = True
+        finally:
+            os.close(fd)
+    if apply:
+        print(f"Cache directories cleared: {cleared}")
+    elif rows:
+        for amount, path in sorted(rows, reverse=True):
+            print(f"{size(amount):>12}  {display(path)}")
+        print(f"Selected cache footprint: {size(sum(amount for amount, _ in rows))}")
+        print("Run ahdg clean --apply to clear these directories.")
+    else:
+        print("No cache contents found in the directories inspected.")
+    return int(failed)
+
+
+def clean(args):
+    if args.scope == "cache":
+        return clean_caches(args.apply)
+    if args.scope == "nix":
+        command = ["nix", "--extra-experimental-features", "nix-command", "store", "gc"]
+        if not args.apply:
+            command.append("--dry-run")
+    else:
+        command = ["paccache", "-r" if args.apply else "-d", "-k", "3"]
+        if args.apply and os.geteuid() != 0:
+            command.insert(0, "sudo")
+    return subprocess.run(command).returncode
+
+
+def service_info(args):
+    scope = "--system" if args.system else "--user"
+    if args.command == "status":
+        command = ["systemctl", scope, "--no-pager"]
+        command.extend(["status", "--", args.unit] if args.unit else ["--failed"])
+    else:
+        command = ["journalctl", scope, "--no-pager", "--boot", f"--lines={args.lines}"]
+        if args.unit:
+            command.append(f"--unit={args.unit}")
+    return subprocess.run(command).returncode
+
+
+def positive(value):
+    value = int(value)
+    if value < 1:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return value
+
+
+def nonnegative(value):
+    value = int(value)
+    if value < 0:
+        raise argparse.ArgumentTypeError("expected zero or a positive integer")
+    return value
+
+
+def make_parser():
+    parser = argparse.ArgumentParser(prog="ahdg", usage="ahdg [COMMAND] [OPTIONS]", description=__doc__,
+                                     epilog="Run ahdg for the interactive prompt, or ahdg help COMMAND for options.")
+    parser.add_argument("--usage", action="store_true", help="print the shell completion spec")
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
+    for name, help_text in (("disk", "show filesystem usage and rank directory entries"),
+                            ("large", "rank regular files by space used on disk")):
+        sub = commands.add_parser(name, help=help_text, description=help_text)
+        sub.set_defaults(run=disk if name == "disk" else large)
+        sub.add_argument("path", nargs="?", default=None if name == "disk" else Path.home(),
+                         help="directory to inspect (default: home)")
+        sub.add_argument("--limit", type=positive, default=20, help="maximum rows (default: 20)")
+        if name == "disk":
+            sub.add_argument("--quick", action="store_true", help="show capacity and free space only")
+        else:
+            sub.add_argument("--min-mib", type=nonnegative, default=100,
+                             help="minimum allocated size in MiB (default: 100)")
+    sub = commands.add_parser("clean", help="preview or apply cache and package-store cleanup",
+                              description="Preview the selected cleanup. Add --apply to perform it.",
+                              allow_abbrev=False)
+    sub.set_defaults(run=clean)
+    sub.add_argument("scope", nargs="?", choices=("cache", "nix", "pacman"), default="cache",
+                     help="user caches (default), unreachable Nix paths, or old pacman archives")
+    sub.add_argument("--apply", action="store_true", help="perform the selected cleanup")
+    for name, help_text in (("status", "show failed units or inspect one service"),
+                            ("logs", "read recent journal entries from this boot")):
+        sub = commands.add_parser(name, help=help_text, description=help_text)
+        sub.set_defaults(run=service_info)
+        sub.add_argument("unit", nargs="?", help="systemd unit, for example dms.service")
+        sub.add_argument("--system", action="store_true", help="use system units (default: user)")
+        if name == "logs":
+            sub.add_argument("--lines", type=positive, default=50, help="lines to show (default: 50)")
+    commands.add_parser("verify", help="check the active deployment (accepts --verbose)")
+    commands.add_parser("nixup", help="run the configuration updater (accepts all nixup flags)")
+    sub = commands.add_parser("help", help="show help for a command")
+    sub.add_argument("topic", metavar="COMMAND", nargs="?", choices=commands.choices,
+                     help="command to describe (default: list all commands)")
+    return parser, commands.choices
+
+
+def dispatch(parser, argv):
+    try:
+        if argv[:1] == ["nixup"]:
+            return subprocess.run(argv).returncode
+        if argv[:1] == ["verify"]:
+            repo = Path(os.environ.get("AHDG_NIX_REPO") or xdg("XDG_CONFIG_HOME", ".config") / "nix")
+            return subprocess.run([repo / "setup", "--verify", *argv[1:]]).returncode
+        args = parser.parse_args(argv)
+        if args.usage:
+            print(Path(__file__).with_name("ahdg.usage.kdl").read_text(), end="")
+        elif args.command == "help" and args.topic:
+            return dispatch(parser, [args.topic, "--help"])
+        elif hasattr(args, "run"):
+            return args.run(args)
+        else:
+            parser.print_help()
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"ahdg: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def enable_prompt_completion():
+    import readline
+
+    spec = Path(__file__).with_name("ahdg.usage.kdl")
+    matches = []
+
+    def complete(line, index):
+        if index == 0:
+            # Close an unfinished quote. The empty quoted word preserves trailing separators.
+            for closing in ("", "'", '"'):
+                try:
+                    words = shlex.split(line + closing + "''")
+                    break
+                except ValueError:
+                    continue
+            else:
+                return None
+            result = subprocess.run(["usage", "complete-word", "-f", spec, "--", "ahdg", *words],
+                                    capture_output=True, text=True)
+            candidates = result.stdout.splitlines()
+            if len(words) == 1 and "exit".startswith(words[0]):
+                candidates.append("exit")
+            matches[:] = [shlex.join([*words[:-1], candidate]) for candidate in candidates]
+        return matches[index] if index < len(matches) else None
+
+    if shutil.which("usage"):
+        readline.set_completer_delims("")
+        readline.set_completer(complete)
+        readline.parse_and_bind("tab: complete")
+
+
+def main():
+    parser, commands = make_parser()
+    if sys.argv[1:] or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return dispatch(parser, sys.argv[1:])
+    enable_prompt_completion()
+    print("  ".join([*commands, "exit"]))
+    print("Tab completes commands and paths. Type help COMMAND for options, or exit to leave.")
+    while True:
+        try:
+            argv = shlex.split(input("ahdg> "))
+            if not argv:
+                continue
+            if argv in (["exit"], ["quit"]):
+                return 0
+            dispatch(parser, argv)
+        except EOFError:
+            print()
+            return 0
+        except KeyboardInterrupt:
+            print()
+        except ValueError as error:
+            print(f"ahdg: {error}", file=sys.stderr)
+        except SystemExit:
+            pass  # argparse has already printed help or a usage error.
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
